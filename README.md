@@ -10,7 +10,7 @@
 
 Run the x64 setup executable to install in Program Files for all users. Setup adds a Start menu shortcut and registers image types with Open with and Default Apps. On the last page, choose the extensions you want Windows to open with QikImage. You can also use **Help → Default apps**. Uninstall from Windows Settings. The portable ZIP runs from an extracted folder without registration. Keep the DLL, configuration file and language folders next to the EXE.
 
-The first release is unsigned. Windows may display a publisher warning. Compare the SHA-256 digest with the release checksums before installing.
+The Windows builds are unsigned. Windows may display a publisher warning. Compare the SHA-256 digest with the release checksums before installing.
 
 ## Using QikImage
 
@@ -28,7 +28,7 @@ The first release is unsigned. Windows may display a publisher warning. Compare 
 | Batch export | B |
 | Print | Ctrl+P |
 | Move the file to the Recycle Bin | Delete on a supported local fixed drive |
-| Lossless JPEG rotation | Image → Lossless JPEG rotation → +90°, +180° or +270° |
+| Lossless rotation | Image → Lossless rotation → +90°, +180° or +270° |
 
 The status bar uses zero-based image coordinates and shows selection width and height in pixels. The Language menu switches between English, French, Spanish, Portuguese and Simplified Chinese. English is the initial language.
 
@@ -56,9 +56,15 @@ All modes check for duplicate or occupied output names first. Existing files are
 
 * [Windows Imaging Component](https://learn.microsoft.com/windows/win32/wic/native-wic-codecs) handles ordinary images first, including JPEG, PNG, TIFF, GIF, BMP, ICO and JPEG XR. HEIF, WebP, AVIF, camera raw and other formats depend on installed codecs.
 * For more formats, install the [Windows x64 DLL build of ImageMagick 7](https://imagemagick.org/script/download.php#windows) with its registry entries. QikImage loads MagickWand on demand from the machine installation. This adds a fallback for HEIC/HEIF, AVIF, JPEG XL, WebP, PSD, JP2, EXR and QOI when the corresponding delegates are present. Press F1 to check detection. ImageMagick and its codecs are separate downloads.
-* Output supports JPEG, PNG, BMP, GIF and TIFF. ImageMagick adds WebP, JPEG XL and AVIF where the encoder is available. HEIC is input only. WebM is a video container and is skipped.
+* Output supports JPEG, PNG, BMP, GIF and TIFF. ImageMagick adds WebP, JPEG XL and AVIF where the encoder is available. HEIC can be opened and rotated. Save as does not encode new HEIC images. WebM is a video container and is skipped.
 * The viewer uses the first frame and 8-bit BGRA pixels. It does not play animations, preserve HDR, or provide a color-managed editing workflow. The image limit is 100 megapixels and 65,535 pixels per side. Normal conversion renders a fresh image and discards metadata. JPEG export flattens transparency against white.
-* JPEG rotation transforms the original compressed coefficients. It writes a new file and refuses operations requiring edge trimming. There is no re-encoding fallback. Apply it to an unedited JPEG. Embedded metadata such as thumbnails can still describe the original orientation.
+## Rotate a copy
+
+Open an unedited original and choose **Image → Lossless rotation**. Angles are clockwise. Select a new filename. The viewer refuses to overwrite existing files or fall back to a lossy conversion.
+
+* **JPEG** rotates compressed coefficients. Files with incomplete edge blocks are refused if the requested transform would trim pixels. An embedded preview may still show the earlier orientation.
+* **HEIC / HEIF** updates the container’s `irot` property for the primary still image, its directly linked thumbnails and auxiliary images. The compressed media data stays byte-for-byte intact. A compatible HEIF reader is required to see the change. Tools that ignore these properties or rely only on EXIF may show the old orientation. Mirrored images, movie tracks and unsupported box layouts are refused.
+* **PNG** rotates original samples without passing through the 8-bit display buffer. Bit depth, palettes, transparent pixels and common color profiles are preserved. The compressed file changes, and optional text and EXIF metadata are not copied. Animated PNGs are refused.
 
 ## Build and test
 
@@ -68,12 +74,12 @@ Use an x64 Windows checkout, MSVC with the Windows SDK, CMake, the .NET 8 SDK, a
 .\build.ps1 -Test
 ```
 
-The output is in `bin`. The self-test checks decoding, conversion, natural order, batch safety, resizing, JPEG transforms, resource loading and UI rendering. Set `QIK_TEST_HEIC` to an HEIC path to include a local fixture. The log and offscreen renders are in `obj`. No test changes machine file associations or prints a page.
+The output is in `bin`. The self-test checks decoding, conversion, natural order, batch safety, resizing, JPEG and PNG transforms, resource loading and UI rendering. Set `QIK_TEST_HEIC` to an HEIC path to test four successive quarter turns on a local fixture. The log and offscreen renders are in `obj`. No test changes machine file associations or prints a page.
 
 For a WSL checkout, run `bash build-wsl.sh` from the repository. It stages sources on the Windows filesystem for MSVC. To package an installer in a Windows checkout after building, use `makensis setup.nsi` with NSIS 3.11 or newer. The installer script also builds with Linux makensis in the staged directory.
 
 ## Internals and license
 
-The .NET Framework 4.8 Windows Forms front end uses ResourceManager satellite assemblies. ImageCore.dll is a C++17 library for WIC decoding, the optional MagickWand bridge, separable alpha-aware Lanczos resizing, native JPEG transforms, and the Windows Recycle Bin. No service or shell extension is installed.
+The .NET Framework 4.8 Windows Forms front end uses ResourceManager satellite assemblies. ImageCore.dll is a C++17 library for WIC decoding, the optional MagickWand bridge, separable alpha-aware Lanczos resizing, native JPEG and PNG transforms, opaque image downscaling, and the Windows Recycle Bin. No service or shell extension is installed.
 
-QikImage source and artwork are distributed under the [MIT license](LICENSE). This software is based in part on the work of the Independent JPEG Group. The binary includes [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) under its own licenses. The accompanying README.ijg and libjpeg-turbo-LICENSE.md contain those notices.
+QikImage source and artwork are distributed under the [MIT license](LICENSE). This software is based in part on the work of the Independent JPEG Group. The binary includes [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) under its own licenses. The accompanying README.ijg and libjpeg-turbo-LICENSE.md contain those notices. The bundled libspng and libpng notices are included alongside them.

@@ -24,7 +24,7 @@
   <data name="Crop" xml:space="preserve"><value>Cortar seleção</value></data>
   <data name="Clear" xml:space="preserve"><value>Limpar seleção</value></data>
   <data name="Resize" xml:space="preserve"><value>Redimensionar…</value></data>
-  <data name="Rotate" xml:space="preserve"><value>Rotação JPEG sem perdas</value></data>
+  <data name="Rotate" xml:space="preserve"><value>Rotação sem perdas</value></data>
   <data name="Next" xml:space="preserve"><value>Próxima imagem</value></data>
   <data name="Prev" xml:space="preserve"><value>Imagem anterior</value></data>
   <data name="Fit" xml:space="preserve"><value>Ajustar à janela</value></data>
@@ -40,7 +40,9 @@
   <data name="Dimensions" xml:space="preserve"><value>Use de 1 a 65.535 pixels por lado e até 100 megapixels.</value></data>
   <data name="Encoder" xml:space="preserve"><value>Não foi possível codificar. Verifique a extensão e os codecs.</value></data>
   <data name="Images" xml:space="preserve"><value>Imagens</value></data>
-  <data name="Separate" xml:space="preserve"><value>Escolha um novo nome JPEG.</value></data>
+  <data name="Separate" xml:space="preserve"><value>Escolha um novo nome e mantenha o formato original.</value></data>
+  <data name="HeifFail" xml:space="preserve"><value>Não é possível girar esta estrutura HEIC com segurança. Nenhum arquivo foi salvo.</value></data>
+  <data name="PngFail" xml:space="preserve"><value>Não é possível girar sem perdas. Use um PNG válido sem animação.</value></data>
   <data name="Imperfect" xml:space="preserve"><value>Não é possível girar sem perdas. Pode haver blocos incompletos nas bordas.</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
   <data name="Proportion" xml:space="preserve"><value>Manter proporções</value></data>

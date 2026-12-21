@@ -95,7 +95,7 @@ namespace Photos
             Add(image,"Resize",ResizePhoto,"Ctrl+R",()=>Ready);
             var rotation = new ToolStripMenuItem(T("Rotate"));
             image.DropDownItems.Add(rotation);
-            predicates.Add(Tuple.Create((ToolStripItem)rotation,(Func<bool>)(()=>Ready && !dirty && Files.Jpeg(path))));
+            predicates.Add(Tuple.Create((ToolStripItem)rotation,(Func<bool>)(()=>Ready && !dirty && Files.RotationFormat(path)!=null)));
             foreach (int turn in new[]{1,2,3})
                 rotation.DropDownItems.Add("+"+(turn*90)+"° …",null,(a,b)=>Try(()=>Rotate(turn)));
             var view=Root("View");
@@ -117,7 +117,7 @@ namespace Photos
             Add(help,"Keys",HelpBox,"F1");
             Add(help,"Defaults",()=>System.Diagnostics.Process.Start("ms-settings:defaultapps?registeredAppMachine=QikImage"));
         }
-        void HelpBox() => MessageBox.Show(this,T("Guide").Replace("|","\n")+"\n\nQikImage 0.1.0    ·    MIT\n"+
+        void HelpBox() => MessageBox.Show(this,T("Guide").Replace("|","\n")+"\n\nQikImage 0.2.0    ·    MIT\n"+
             "Windows Imaging Component   +   libjpeg-turbo\nImageMagick 7    "+(Core.HasExtra()!=0 ? "✓" : "—"),"QikImage");
         void Try(Action action)
         {
@@ -179,7 +179,7 @@ namespace Photos
                 requested=position;
                 current?.Dispose(); undo?.Dispose(); undo=null;
                 current=next; next=null; path=file; dirty=false;
-                canvas.ShowPhoto(current.Image);
+                canvas.ShowPhoto(current);
                 if (refresh)
                 {
                     busy=false;
@@ -209,13 +209,13 @@ namespace Photos
         void Edit(Photo result)
         {
             undo?.Dispose(); undo=current; undoDirty=dirty; current=result;
-            dirty=true; canvas.ShowPhoto(current.Image);
+            dirty=true; canvas.ShowPhoto(current);
         }
         void Undo()
         {
             if (!Ready || undo==null) return;
             current.Dispose(); current=undo; undo=null; dirty=undoDirty;
-            canvas.ShowPhoto(current.Image);
+            canvas.ShowPhoto(current);
         }
         void Crop() { if (Selected) Try(()=>Edit(current.Crop(canvas.Selection))); }
         void ResizePhoto()
@@ -251,14 +251,18 @@ namespace Photos
         }
         void Rotate(int turns)
         {
-            if (!Ready || dirty || !Files.Jpeg(path)) return;
-            using (var d=new SaveFileDialog { Filter="JPEG|*.jpg", DefaultExt="jpg",RestoreDirectory=true,
-                FileName=Path.GetFileNameWithoutExtension(path)+"-"+(turns*90)+".jpg",
+            if (!Ready || dirty) return;
+            string ext=Files.RotationFormat(path);
+            if (ext==null) return;
+            using (var d=new SaveFileDialog { Filter=ext.ToUpperInvariant()+"|*."+ext, DefaultExt=ext,RestoreDirectory=true,
+                FileName=Path.GetFileNameWithoutExtension(path)+"-"+(turns*90)+"."+ext,
                 InitialDirectory=Path.GetDirectoryName(path) })
             {
                 if (d.ShowDialog(this)!=DialogResult.OK) return;
-                if (!Files.Jpeg(d.FileName)) throw new IOException(T("Separate"));
-                Files.Rotate(path,d.FileName,turns,current.Orientation); LoadPath(d.FileName,true);
+                UseWaitCursor=true;
+                try { Files.Rotate(path,d.FileName,turns,current.Orientation); }
+                finally { UseWaitCursor=false; }
+                LoadPath(d.FileName,true);
             }
         }
         void Delete()

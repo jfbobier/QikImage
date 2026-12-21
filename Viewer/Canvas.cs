@@ -13,7 +13,8 @@ namespace Photos
         public static readonly Color Accent = Color.FromArgb(114,235,209);
         readonly Image logo;
         readonly Timer settle = new Timer { Interval = 125 };
-        Bitmap image;
+        Photo source;
+        Bitmap image => source?.Image;
         float scale;
         PointF pan;
         Point start, old;
@@ -45,9 +46,9 @@ namespace Photos
             if (disposing) { settle.Dispose(); logo.Dispose(); }
             base.Dispose(disposing);
         }
-        public void ShowPhoto(Bitmap photo)
+        public void ShowPhoto(Photo photo)
         {
-            image = photo;
+            source = photo;
             Pixel=null;
             ClearSelection();
             Cursor = image==null ? Cursors.Default : Cursors.Cross;
@@ -153,6 +154,11 @@ namespace Photos
                 (moving ? InterpolationMode.Bilinear : InterpolationMode.HighQualityBicubic);
             g.PixelOffsetMode=PixelOffsetMode.Half;
             if (Ratio==1) g.DrawImageUnscaled(image,(int)a.X,(int)a.Y);
+            else if (scale==0 && Ratio<1 && source.PaintFit(g,Rectangle.Round(a)))
+            {
+                // The native downscale is already filtered, so no delayed repaint.
+                settle.Stop(); moving=false;
+            }
             else
             {
                 using (var wrap = new ImageAttributes())

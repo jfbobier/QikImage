@@ -24,7 +24,7 @@
   <data name="Crop" xml:space="preserve"><value>Recadrer la sélection</value></data>
   <data name="Clear" xml:space="preserve"><value>Désélectionner</value></data>
   <data name="Resize" xml:space="preserve"><value>Redimensionner…</value></data>
-  <data name="Rotate" xml:space="preserve"><value>Rotation JPEG sans perte</value></data>
+  <data name="Rotate" xml:space="preserve"><value>Rotation sans perte</value></data>
   <data name="Next" xml:space="preserve"><value>Image suivante</value></data>
   <data name="Prev" xml:space="preserve"><value>Image précédente</value></data>
   <data name="Fit" xml:space="preserve"><value>Adapter à la fenêtre</value></data>
@@ -40,7 +40,9 @@
   <data name="Dimensions" xml:space="preserve"><value>Choisissez entre 1 et 65 535 pixels par côté, 100 mégapixels maximum.</value></data>
   <data name="Encoder" xml:space="preserve"><value>Encodage impossible. Vérifiez l’extension et les codecs.</value></data>
   <data name="Images" xml:space="preserve"><value>Images</value></data>
-  <data name="Separate" xml:space="preserve"><value>Choisissez un nouveau nom de fichier JPEG.</value></data>
+  <data name="Separate" xml:space="preserve"><value>Choisissez un nouveau nom en conservant le format d’origine.</value></data>
+  <data name="HeifFail" xml:space="preserve"><value>La structure de ce fichier HEIC ne permet pas la rotation. Aucun fichier créé.</value></data>
+  <data name="PngFail" xml:space="preserve"><value>Rotation sans perte impossible. Utilisez un PNG valide non animé.</value></data>
   <data name="Imperfect" xml:space="preserve"><value>Rotation sans perte impossible. Des blocs de bord peuvent être incomplets.</value></data>
   <data name="Cancel" xml:space="preserve"><value>Annuler</value></data>
   <data name="Proportion" xml:space="preserve"><value>Conserver les proportions</value></data>

@@ -27,6 +27,8 @@ Check-Exit
 Copy-Item -LiteralPath LICENSE -Destination bin\LICENSE.txt
 Copy-Item -LiteralPath "$env:QIK_JPEG\LICENSE.md" -Destination bin\libjpeg-turbo-LICENSE.md
 Copy-Item -LiteralPath "$env:QIK_JPEG\README.ijg" -Destination bin\README.ijg
+Copy-Item -LiteralPath "$env:QIK_JPEG\src\spng\LICENSE" -Destination bin\libspng-LICENSE.txt
+Copy-Item -LiteralPath "$env:QIK_JPEG\src\spng\libpng-LICENSE.txt" -Destination bin\libpng-LICENSE.txt
 Copy-Item -LiteralPath README.md -Destination bin\
 if ($Test) {
     $run = Start-Process -FilePath "$PSScriptRoot\bin\QikImage.exe" -ArgumentList '--self-test' -Wait -PassThru -WindowStyle Hidden

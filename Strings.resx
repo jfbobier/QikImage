@@ -24,7 +24,7 @@
   <data name="Crop" xml:space="preserve"><value>Crop selection</value></data>
   <data name="Clear" xml:space="preserve"><value>Clear selection</value></data>
   <data name="Resize" xml:space="preserve"><value>Resize…</value></data>
-  <data name="Rotate" xml:space="preserve"><value>Lossless JPEG rotation</value></data>
+  <data name="Rotate" xml:space="preserve"><value>Lossless rotation</value></data>
   <data name="Next" xml:space="preserve"><value>Next image</value></data>
   <data name="Prev" xml:space="preserve"><value>Previous image</value></data>
   <data name="Fit" xml:space="preserve"><value>Fit to window</value></data>
@@ -40,7 +40,9 @@
   <data name="Dimensions" xml:space="preserve"><value>Use 1–65,535 pixels per side and up to 100 megapixels.</value></data>
   <data name="Encoder" xml:space="preserve"><value>Cannot encode this format. Check the extension and codecs.</value></data>
   <data name="Images" xml:space="preserve"><value>Images</value></data>
-  <data name="Separate" xml:space="preserve"><value>Choose a new JPEG filename.</value></data>
+  <data name="Separate" xml:space="preserve"><value>Choose a new filename with the original image format.</value></data>
+  <data name="HeifFail" xml:space="preserve"><value>This HEIC layout cannot be rotated safely. No output was saved.</value></data>
+  <data name="PngFail" xml:space="preserve"><value>Cannot rotate this PNG losslessly. Use a valid, single-frame PNG.</value></data>
   <data name="Imperfect" xml:space="preserve"><value>Cannot rotate this JPEG losslessly. It may have partial edge blocks.</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Proportion" xml:space="preserve"><value>Keep aspect ratio</value></data>

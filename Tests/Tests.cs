@@ -86,6 +86,45 @@ namespace Photos
                     try { Files.Rotate(Path.Combine(tmp,"odd.jpg"),Path.Combine(tmp,"fail.jpg"),1,1); }
                     catch (InvalidDataException) { refused=true; }
                     Check(refused && !File.Exists(Path.Combine(tmp,"fail.jpg")),"reject partial MCU transform");
+                    string pngTest=Path.Combine(tmp,"alpha.png");
+                    using (var p=new Photo(new Bitmap(9,5,Photo.Format)))
+                    {
+                        for (int y=0;y<5;y++) for (int x=0;x<9;x++)
+                            p.Image.SetPixel(x,y,Color.FromArgb(x*31,x*9+13,y*40,143));
+                        Files.Commit(pngTest,false,s=>p.Write(s,".png"));
+                    }
+                    using (var originalPng=Photo.Load(pngTest))
+                    using (var opaque=Photo.Load(jpeg))
+                    using (var targetBitmap=new Bitmap(48,32))
+                    {
+                        using (var screen=Graphics.FromImage(targetBitmap))
+                        {
+                            Check(!originalPng.PaintFit(screen,new Rectangle(0,0,4,2)),"transparent image keeps alpha renderer");
+                            Check(opaque.PaintFit(screen,new Rectangle(0,0,48,32)),"native fit for opaque image");
+                        }
+                        Check(targetBitmap.GetPixel(4,4).R>205 && targetBitmap.GetPixel(4,28).B>125,
+                              "native rendering preserves top and bottom colors");
+                    }
+                    using (var originalPng=Photo.Load(pngTest))
+                    for (int turn=1;turn<=3;turn++)
+                    {
+                        string rotated=Path.Combine(tmp,"alpha"+turn+".png");
+                        Files.Rotate(pngTest,rotated,turn,1);
+                        using (var result=Photo.Load(rotated))
+                        {
+                            for(int y=0;y<5;y++) for(int x=0;x<9;x++)
+                            {
+                                int u=turn==1?4-y:turn==2?8-x:y,v=turn==1?x:turn==2?4-y:8-x;
+                                if(originalPng.Image.GetPixel(x,y)!=result.Image.GetPixel(u,v))
+                                    throw new Exception("PNG sample mismatch");
+                            }
+                            Check(true,"PNG color and alpha +"+(turn*90));
+                        }
+                    }
+                    bool invalid=false;
+                    try { HeifRotation.Write(new byte[]{0,0,0,20,109,101,116,97},1,Stream.Null); }
+                    catch(InvalidDataException) { invalid=true; }
+                    Check(invalid,"reject a truncated HEIF box");
                     string target=Path.Combine(tmp,BatchPlan.Filename(png,42,"album-{n}",".jpg"));
                     string names=Path.Combine(tmp,"numbering");
                     Directory.CreateDirectory(names);
@@ -118,7 +157,24 @@ namespace Photos
                     {
                         var sw=Stopwatch.StartNew();
                         using (var heic=Photo.Load(fixture))
+                        {
                             Check(heic.Image.Width>0,"HEIC "+heic.Image.Size+" "+sw.ElapsedMilliseconds+" ms");
+                            string next=fixture;
+                            for (int n=1;n<=4;n++)
+                            {
+                                string turnedHeif=Path.Combine(tmp,"turn"+n+Files.Ext(fixture));
+                                Files.Rotate(next,turnedHeif,1,1);
+                                using(var result=Photo.Load(turnedHeif))
+                                {
+                                    var a=heic.Image; var b=result.Image;
+                                    Check(b.Size==(n%2==0?a.Size:new Size(a.Height,a.Width)),"HEIC dimensions after turn "+n);
+                                    if(n==4)
+                                        for (int y=0;y<a.Height;y+=31) for(int x=0;x<a.Width;x+=31)
+                                            if(a.GetPixel(x,y)!=b.GetPixel(x,y)) throw new Exception("HEIC round-trip mismatch");
+                                }
+                                next=turnedHeif;
+                            }
+                        }
                     }
                     else log.WriteLine("SKIP  Set QIK_TEST_HEIC to a local HEIC example");
                     using (var view=new Viewer(null))

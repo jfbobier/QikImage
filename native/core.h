@@ -14,6 +14,7 @@ inline bool valid(int w, int h) {
 
 struct Pixels {
     int width, height;
+    int opaque=-1;
     Buffer data;
     Pixels(int w, int h) : width(w), height(h) {
         if (!valid(w,h)) throw std::length_error("image size");

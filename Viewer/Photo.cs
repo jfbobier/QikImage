@@ -16,11 +16,14 @@ namespace Photos
         internal static extern IntPtr OpenPixels(string path, [MarshalAs(UnmanagedType.LPStr)] string format,
             out int width, out int height, out int tag, out IntPtr pixels);
         [DllImport(Dll)] internal static extern void ClosePixels(IntPtr pic);
+        [DllImport(Dll)] internal static extern int PaintFit(IntPtr pic, IntPtr dc, int x,int y,int width,int height);
         [DllImport(Dll)] internal static extern int Lanczos(IntPtr src, int sw, int sh, int stride,
             IntPtr dst, int dw, int dh, int pitch);
         [DllImport(Dll)] internal static extern int RotateJpeg(byte[] data, UIntPtr len, int turns, int tag,
             out IntPtr blob, out UIntPtr size);
         [DllImport(Dll)] internal static extern void FreeJpeg(IntPtr blob);
+        [DllImport(Dll)] internal static extern IntPtr RotatePng(byte[] data, UIntPtr length, int turns, out UIntPtr size);
+        [DllImport(Dll)] internal static extern void FreePng(IntPtr blob);
         [DllImport(Dll)] internal static extern int HasExtra();
         [DllImport(Dll)] internal static extern IntPtr EncodeExtra(IntPtr data, int w, int h, string format,
             int quality, out UIntPtr size);
@@ -61,6 +64,13 @@ namespace Photos
             if (h == IntPtr.Zero) throw new InvalidDataException(T("Invalid") + "\n" + Path.GetFileName(path));
             try { return new Photo(new Bitmap(w, height, w*4, Format, data), h, tag); }
             catch { Core.ClosePixels(h); throw; }
+        }
+        internal bool PaintFit(Graphics graphics,Rectangle dest)
+        {
+            if (handle==IntPtr.Zero) return false;
+            var dc=graphics.GetHdc();
+            try { return Core.PaintFit(handle,dc,dest.X,dest.Y,dest.Width,dest.Height)!=0; }
+            finally { graphics.ReleaseHdc(dc); }
         }
         public Photo Crop(Rectangle r)
         {
@@ -182,11 +192,37 @@ namespace Photos
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
         }
+        internal static string RotationFormat(string file)
+        {
+            if (Jpeg(file)) return "jpg";
+            switch (Ext(file))
+            {
+                case ".png": return "png";
+                case ".heic": return "heic";
+                case ".heif": return "heif";
+                default: return null;
+            }
+        }
         public static void Rotate(string source, string target, int turns, int orientation)
         {
-            if (StringComparer.OrdinalIgnoreCase.Equals(Path.GetFullPath(source),Path.GetFullPath(target)))
+            string format=RotationFormat(source);
+            if (format==null || turns<1 || turns>3 || RotationFormat(target)!=format || File.Exists(target) ||
+                StringComparer.OrdinalIgnoreCase.Equals(Path.GetFullPath(source),Path.GetFullPath(target)))
                 throw new IOException(T("Separate"));
             var data = File.ReadAllBytes(source);
+            if (format=="heic" || format=="heif")
+            {
+                Commit(target,false,s=>HeifRotation.Write(data,turns,s));
+                return;
+            }
+            if (format=="png")
+            {
+                var result=Core.RotatePng(data,(UIntPtr)data.Length,turns,out var length);
+                if (result==IntPtr.Zero) throw new InvalidDataException(T("PngFail"));
+                try { Commit(target,false,s=>CopyBlob(result,length,s)); }
+                finally { Core.FreePng(result); }
+                return;
+            }
             if (Core.RotateJpeg(data,(UIntPtr)data.Length,turns,orientation,out var ptr,out var size)==0)
                 throw new InvalidDataException(T("Imperfect"));
             try { Commit(target,false,s=>CopyBlob(ptr,size,s)); }

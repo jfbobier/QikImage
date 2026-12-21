@@ -24,7 +24,7 @@
   <data name="Crop" xml:space="preserve"><value>裁剪选区</value></data>
   <data name="Clear" xml:space="preserve"><value>取消选择</value></data>
   <data name="Resize" xml:space="preserve"><value>调整大小…</value></data>
-  <data name="Rotate" xml:space="preserve"><value>JPEG 无损旋转</value></data>
+  <data name="Rotate" xml:space="preserve"><value>无损旋转</value></data>
   <data name="Next" xml:space="preserve"><value>下一张</value></data>
   <data name="Prev" xml:space="preserve"><value>上一张</value></data>
   <data name="Fit" xml:space="preserve"><value>适应窗口</value></data>
@@ -40,7 +40,9 @@
   <data name="Dimensions" xml:space="preserve"><value>每边须为 1 至 65,535 像素，最多 1 亿像素。</value></data>
   <data name="Encoder" xml:space="preserve"><value>无法编码此格式。请检查扩展名和编解码器。</value></data>
   <data name="Images" xml:space="preserve"><value>图片</value></data>
-  <data name="Separate" xml:space="preserve"><value>请选择新的 JPEG 文件名。</value></data>
+  <data name="Separate" xml:space="preserve"><value>请选择新的文件名并保留原始图像格式。</value></data>
+  <data name="HeifFail" xml:space="preserve"><value>无法安全旋转此 HEIC 文件。未保存任何文件。</value></data>
+  <data name="PngFail" xml:space="preserve"><value>无法无损旋转此 PNG。请使用有效的单帧 PNG 文件。</value></data>
   <data name="Imperfect" xml:space="preserve"><value>无法无损旋转此 JPEG。边缘可能有不完整的块。</value></data>
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Proportion" xml:space="preserve"><value>保持宽高比</value></data>
