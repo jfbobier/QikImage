@@ -3,6 +3,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using static Photos.Locale;
 
@@ -134,20 +135,22 @@ namespace Photos
                                 form.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));
                                 img.Save(Path.Combine(obj,form.GetType().Name+".png"),System.Drawing.Imaging.ImageFormat.Png);
                             }
-                            form.Hide();
+                            form.Close();
+                            Application.DoEvents();
                         }
                         Check(resize.WidthPx==1920,"render viewer and dialogs");
                     }
                     using (var actual=new Viewer(jpeg) { Opacity=0,ShowInTaskbar=false,
                         StartPosition=FormStartPosition.Manual,Location=new Point(-15000,-15000) })
                     {
-                        bool Until(Func<bool> done)
+                        // Run with the same message loop as the production app. Manually pumping
+                        // a queue after the last window closed can lose the UI synchronization context.
+                        async Task<bool> Until(Func<bool> done)
                         {
                             var watch=Stopwatch.StartNew();
                             while (watch.ElapsedMilliseconds<6000) {
-                                Application.DoEvents();
                                 if (done()) return true;
-                                System.Threading.Thread.Sleep(10);
+                                await Task.Delay(15);
                             }
                             return false;
                         }
@@ -155,20 +158,31 @@ namespace Photos
                         {
                             var msg=Message.Create(actual.Handle,0x0100,(IntPtr)(int)key,IntPtr.Zero);
                             actual.PreProcessMessage(ref msg);
-                            Application.DoEvents();
                         }
-                        actual.Show();
-                        var status=actual.Controls.OfType<StatusStrip>().Single();
-                        Check(Until(()=>actual.Text.StartsWith(Path.GetFileName(jpeg)) &&
-                             status.Items[2].Text.EndsWith(" / "+Files.Folder(tmp).Count)),"open and enumerate folder in viewer");
-                        Key(Keys.Space);
-                        Check(Until(()=>actual.Text.StartsWith(Path.GetFileName(png))),"Space skips video");
-                        Key(Keys.Enter);
-                        Check(actual.FormBorderStyle==FormBorderStyle.None && !status.Visible,"fullscreen enters");
-                        Key(Keys.Enter);
-                        Check(actual.FormBorderStyle==FormBorderStyle.Sizable && status.Visible,"fullscreen exits");
-                        Key(Keys.Left);
-                        Check(Until(()=>actual.Text.StartsWith(Path.GetFileName(jpeg))),"previous image");
+                        Exception failure=null;
+                        Control.CheckForIllegalCrossThreadCalls=true;
+                        actual.Shown+=async (sender,args)=>
+                        {
+                            try
+                            {
+                                var status=actual.Controls.OfType<StatusStrip>().Single();
+                                string count=" / "+Files.Folder(tmp).Count;
+                                Check(await Until(()=>actual.Text.StartsWith(Path.GetFileName(jpeg)) &&
+                                     status.Items[2].Text.EndsWith(count)),"open and enumerate folder in viewer");
+                                Key(Keys.Space);
+                                Check(await Until(()=>actual.Text.StartsWith(Path.GetFileName(png))),"Space skips video");
+                                Key(Keys.Enter);
+                                Check(actual.FormBorderStyle==FormBorderStyle.None && !status.Visible,"fullscreen enters");
+                                Key(Keys.Enter);
+                                Check(actual.FormBorderStyle==FormBorderStyle.Sizable && status.Visible,"fullscreen exits");
+                                Key(Keys.Left);
+                                Check(await Until(()=>actual.Text.StartsWith(Path.GetFileName(jpeg))),"previous image");
+                            }
+                            catch (Exception ex) { failure=ex; }
+                            finally { actual.BeginInvoke((Action)actual.Close); }
+                        };
+                        Application.Run(actual);
+                        if (failure!=null) throw new InvalidOperationException("Window test failed",failure);
                     }
                     log.WriteLine("PASS  suite completed");
                     return 0;

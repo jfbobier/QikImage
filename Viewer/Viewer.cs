@@ -15,7 +15,7 @@ namespace Photos
     {
         readonly Canvas canvas = new Canvas { Dock=DockStyle.Fill };
         readonly MenuStrip menu = new MenuStrip { GripStyle=ToolStripGripStyle.Hidden };
-        readonly StatusStrip bar = new StatusStrip { SizingGrip=false, BackColor=Color.FromArgb(27,39,53),
+        readonly StatusStrip bar = new StatusStrip { SizingGrip=false, Visible=false, BackColor=Color.FromArgb(27,39,53),
             ForeColor=Color.FromArgb(212,226,237), Padding=new Padding(10,5,10,5) };
         readonly ToolStripStatusLabel info = new ToolStripStatusLabel { Spring=true, TextAlign=ContentAlignment.MiddleLeft };
         readonly ToolStripStatusLabel coords = new ToolStripStatusLabel { ForeColor=Canvas.Accent };
@@ -129,12 +129,11 @@ namespace Photos
             MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
         void Status()
         {
-            if (IsDisposed) return;
+            if (IsDisposed || Disposing || !IsHandleCreated) return;
             var r=canvas.Selection;
             var p=canvas.Pixel;
             string title=(dirty ? "* " : "")+(path==null ? "" : Path.GetFileName(path)+"  –  ")+"QikImage";
             if (Text!=title) Text=title;
-            bar.Visible=!full && (busy || current!=null);
             info.Text=busy ? T("Loading") : current==null ? "" :
                 $"{current.Image.Width} × {current.Image.Height} px     {canvas.Ratio:P0}     "+
                 (r.IsEmpty ? T("Drag") : T("Apply"));
@@ -161,7 +160,7 @@ namespace Photos
         async void LoadPath(string file,bool refresh)
         {
             int mine=++request;
-            busy=true; Status();
+            busy=true; bar.Visible=!full; Status();
             Photo next=null;
             try
             {
@@ -201,7 +200,10 @@ namespace Photos
             finally
             {
                 next?.Dispose();
-                if (mine==request) { busy=false; Status(); }
+                if (mine==request && !Disposing && !IsDisposed)
+                {
+                    busy=false; bar.Visible=!full && current!=null; Status();
+                }
             }
         }
         void Edit(Photo result)
@@ -269,6 +271,7 @@ namespace Photos
             current.Dispose(); undo?.Dispose(); current=undo=null;
             path=null; position=-1; dirty=false; canvas.ShowPhoto(null); Status();
             if (next>=0) { requested=next; LoadPath(paths[next],false); }
+            else bar.Visible=false;
         }
         void Batch()
         {
@@ -302,7 +305,7 @@ namespace Photos
             else
             {
                 FormBorderStyle=FormBorderStyle.Sizable; Bounds=oldBounds;
-                menu.Visible=bar.Visible=true; WindowState=oldState;
+                menu.Visible=true; bar.Visible=busy || current!=null; WindowState=oldState;
             }
             Status(); canvas.Focus();
         }

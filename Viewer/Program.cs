@@ -39,7 +39,11 @@ namespace Photos
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Locale.Start();
-            if (args.Length==1 && args[0]=="--self-test") return Tests.Run();
+            if (args.Length==1 && args[0]=="--self-test")
+            {
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+                return Tests.Run();
+            }
             Application.Run(new Viewer(args.Length==0 ? null : args[0]));
             return 0;
         }
