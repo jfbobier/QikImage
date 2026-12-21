@@ -1,0 +1,342 @@
+using System;
+using System.Drawing;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using static Photos.Locale;
+
+namespace Photos
+{
+    internal sealed class Viewer : Form
+    {
+        readonly Canvas canvas = new Canvas { Dock=DockStyle.Fill };
+        readonly MenuStrip menu = new MenuStrip { GripStyle=ToolStripGripStyle.Hidden };
+        readonly StatusStrip bar = new StatusStrip { SizingGrip=false, BackColor=Color.FromArgb(27,39,53),
+            ForeColor=Color.FromArgb(212,226,237), Padding=new Padding(10,5,10,5) };
+        readonly ToolStripStatusLabel info = new ToolStripStatusLabel { Spring=true, TextAlign=ContentAlignment.MiddleLeft };
+        readonly ToolStripStatusLabel coords = new ToolStripStatusLabel { ForeColor=Canvas.Accent };
+        readonly ToolStripStatusLabel index = new ToolStripStatusLabel();
+        readonly SemaphoreSlim reader = new SemaphoreSlim(1);
+        readonly List<Tuple<ToolStripItem,Func<bool>>> predicates = new List<Tuple<ToolStripItem,Func<bool>>>();
+        Photo current, undo;
+        List<string> paths = new List<string>();
+        string path;
+        int position = -1, requested = -1, request;
+        bool dirty, undoDirty, busy, full;
+        Rectangle oldBounds;
+        FormWindowState oldState;
+        bool Ready => !busy && current!=null;
+        bool Selected => Ready && !canvas.Selection.IsEmpty;
+
+        internal Viewer(string initial)
+        {
+            Text="QikImage"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Font = new Font("Segoe UI",10);
+            StartPosition=FormStartPosition.CenterScreen;
+            AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
+            MinimumSize=new Size(480,350); ClientSize=new Size(1010,680);
+            AllowDrop=true; KeyPreview=true; MainMenuStrip=menu;
+            menu.Font=Font;
+            menu.Padding=new Padding(8,4,8,4);
+            menu.Renderer=new ToolStripProfessionalRenderer(new MenuColors()) { RoundedEdges=false };
+            menu.BackColor=Color.White;
+            bar.Items.AddRange(new ToolStripItem[]{info,coords,index});
+            Controls.AddRange(new Control[]{canvas,bar,menu});
+            canvas.Open=Choose;
+            canvas.Crop=Crop;
+            canvas.Changed=Status;
+            DragEnter+=(s,e)=>{ if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect=DragDropEffects.Copy; };
+            DragDrop+=(s,e)=>{ var files=(string[])e.Data.GetData(DataFormats.FileDrop); if (files?.Length>0) Open(files[0]); };
+            Shown+=(s,e)=>{ canvas.Focus(); if (initial!=null) Open(initial); };
+            FormClosing+=(s,e)=>{ e.Cancel=!Discard(); if (!e.Cancel) request++; };
+            FormClosed+=(s,e)=>{ current?.Dispose(); undo?.Dispose(); };
+            Menus(); Status();
+        }
+        sealed class MenuColors : ProfessionalColorTable
+        {
+            public override Color MenuStripGradientBegin => Color.White;
+            public override Color MenuStripGradientEnd => Color.White;
+            public override Color MenuItemSelected => Color.FromArgb(213,245,239);
+            public override Color MenuItemBorder => Color.FromArgb(126,210,200);
+            public override Color MenuItemSelectedGradientBegin => MenuItemSelected;
+            public override Color MenuItemSelectedGradientEnd => MenuItemSelected;
+        }
+        void Menus()
+        {
+            menu.Items.Clear(); predicates.Clear();
+            ToolStripMenuItem Root(string key)
+            {
+                var m = new ToolStripMenuItem(T(key));
+                m.DropDownOpening+=(s,e)=>{ foreach (var p in predicates) p.Item1.Enabled=p.Item2(); };
+                menu.Items.Add(m); return m;
+            }
+            void Add(ToolStripMenuItem root, string key, Action act, string hint="", Func<bool> enabled=null)
+            {
+                var item=new ToolStripMenuItem(T(key),null,(s,e)=>Try(act)) { ShortcutKeyDisplayString=hint };
+                root.DropDownItems.Add(item);
+                if (enabled!=null) predicates.Add(Tuple.Create((ToolStripItem)item,enabled));
+            }
+            var file=Root("File");
+            Add(file,"Open",Choose,"Ctrl+O");
+            Add(file,"SaveAs",SaveAs,"Ctrl+S",()=>Ready);
+            Add(file,"Batch",Batch,"B");
+            Add(file,"Print",Print,"Ctrl+P",()=>Ready);
+            file.DropDownItems.Add(new ToolStripSeparator());
+            Add(file,"Recycle",Delete,"Del",()=>Ready);
+            Add(file,"Quit",Close,"Alt+F4");
+            var image=Root("Image");
+            Add(image,"Undo",Undo,"Ctrl+Z",()=>Ready && undo!=null);
+            Add(image,"Crop",Crop,"Ctrl+Y",()=>Selected);
+            Add(image,"Clear",canvas.ClearSelection,"Esc",()=>Selected);
+            Add(image,"Resize",ResizePhoto,"Ctrl+R",()=>Ready);
+            var rotation = new ToolStripMenuItem(T("Rotate"));
+            image.DropDownItems.Add(rotation);
+            predicates.Add(Tuple.Create((ToolStripItem)rotation,(Func<bool>)(()=>Ready && !dirty && Files.Jpeg(path))));
+            foreach (int turn in new[]{1,2,3})
+                rotation.DropDownItems.Add("+"+(turn*90)+"° …",null,(a,b)=>Try(()=>Rotate(turn)));
+            var view=Root("View");
+            Add(view,"Next",()=>Step(1),"Space",()=>paths.Count>1);
+            Add(view,"Prev",()=>Step(-1),"←",()=>paths.Count>1);
+            view.DropDownItems.Add(new ToolStripSeparator());
+            Add(view,"Fit",()=>canvas.Zoom(0),"F",()=>Ready);
+            Add(view,"Actual",()=>canvas.Zoom(1),"1",()=>Ready);
+            Add(view,"Full",Fullscreen,"Enter");
+            var language=Root("Language");
+            for (int i=0;i<Names.Length;i++)
+            {
+                string code=Codes[i];
+                var l = new ToolStripMenuItem(Names[i]) { Checked=CultureInfo.CurrentUICulture.Name==code };
+                l.Click+=(a,b)=>BeginInvoke((Action)(()=>Try(()=>{ Set(code,true); Menus(); Status(); canvas.Invalidate(); })));
+                language.DropDownItems.Add(l);
+            }
+            var help=Root("Help");
+            Add(help,"Keys",HelpBox,"F1");
+            Add(help,"Defaults",()=>System.Diagnostics.Process.Start("ms-settings:defaultapps?registeredAppMachine=QikImage"));
+        }
+        void HelpBox() => MessageBox.Show(this,T("Guide").Replace("|","\n")+"\n\nQikImage 0.1.0    ·    MIT\n"+
+            "Windows Imaging Component   +   libjpeg-turbo\nImageMagick 7    "+(Core.HasExtra()!=0 ? "✓" : "—"),"QikImage");
+        void Try(Action action)
+        {
+            try { action(); }
+            catch (Exception ex) { Error(ex); }
+        }
+        void Error(Exception ex) => MessageBox.Show(this,ex.Message,"QikImage",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        bool Discard() => !dirty || MessageBox.Show(this,T("Discard"),"QikImage",
+            MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+        void Status()
+        {
+            if (IsDisposed) return;
+            var r=canvas.Selection;
+            var p=canvas.Pixel;
+            string title=(dirty ? "* " : "")+(path==null ? "" : Path.GetFileName(path)+"  –  ")+"QikImage";
+            if (Text!=title) Text=title;
+            bar.Visible=!full && (busy || current!=null);
+            info.Text=busy ? T("Loading") : current==null ? "" :
+                $"{current.Image.Width} × {current.Image.Height} px     {canvas.Ratio:P0}     "+
+                (r.IsEmpty ? T("Drag") : T("Apply"));
+            coords.Text=(p.HasValue ? $"X {p.Value.X}   Y {p.Value.Y}" : "")+
+                (r.IsEmpty ? "" : $"     W {r.Width}   H {r.Height}");
+            index.Text=position<0 ? "" : $"       {position+1} / {paths.Count}";
+        }
+        void Choose()
+        {
+            using (var d=new OpenFileDialog { Filter=Files.Filter,RestoreDirectory=true })
+                if (d.ShowDialog(this)==DialogResult.OK) Open(d.FileName);
+        }
+        void Open(string file)
+        {
+            if (!Discard()) return;
+            Try(()=>LoadPath(Path.GetFullPath(file),true));
+        }
+        void Step(int delta)
+        {
+            if (paths.Count<2 || !Discard()) return;
+            requested=(requested+delta+paths.Count)%paths.Count;
+            LoadPath(paths[requested],false);
+        }
+        async void LoadPath(string file,bool refresh)
+        {
+            int mine=++request;
+            busy=true; Status();
+            Photo next=null;
+            try
+            {
+                await reader.WaitAsync();
+                try
+                {
+                    if (mine!=request) return;
+                    next=await Task.Run(()=>Photo.Load(file));
+                }
+                finally { reader.Release(); }
+                if (mine!=request) return;
+                // A large folder should never delay the first paint.
+                if (refresh) paths=new List<string>{file};
+                position=paths.FindIndex(x=>StringComparer.OrdinalIgnoreCase.Equals(x,file));
+                if (position<0) { paths.Add(file); position=paths.Count-1; }
+                requested=position;
+                current?.Dispose(); undo?.Dispose(); undo=null;
+                current=next; next=null; path=file; dirty=false;
+                canvas.ShowPhoto(current.Image);
+                if (refresh)
+                {
+                    busy=false;
+                    Status();
+                    List<string> listing;
+                    try { listing=await Task.Run(()=>Files.Folder(Path.GetDirectoryName(file))); }
+                    catch (IOException) { return; }
+                    catch (UnauthorizedAccessException) { return; }
+                    if (mine!=request || path!=file) return;
+                    int i=listing.FindIndex(x=>StringComparer.OrdinalIgnoreCase.Equals(x,file));
+                    if (i>=0) { paths=listing; position=requested=i; }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (mine==request) { requested=refresh ? position : requested; Error(ex); }
+            }
+            finally
+            {
+                next?.Dispose();
+                if (mine==request) { busy=false; Status(); }
+            }
+        }
+        void Edit(Photo result)
+        {
+            undo?.Dispose(); undo=current; undoDirty=dirty; current=result;
+            dirty=true; canvas.ShowPhoto(current.Image);
+        }
+        void Undo()
+        {
+            if (!Ready || undo==null) return;
+            current.Dispose(); current=undo; undo=null; dirty=undoDirty;
+            canvas.ShowPhoto(current.Image);
+        }
+        void Crop() { if (Selected) Try(()=>Edit(current.Crop(canvas.Selection))); }
+        void ResizePhoto()
+        {
+            if (!Ready) return;
+            using (var size=new ResizeBox(current.Image.Size))
+                if (size.ShowDialog(this)==DialogResult.OK)
+                {
+                    UseWaitCursor=true;
+                    try { Edit(current.Resize(size.WidthPx,size.HeightPx)); }
+                    finally { UseWaitCursor=false; }
+                }
+        }
+        void SaveAs()
+        {
+            if (!Ready) return;
+            var formats=Files.Encoders;
+            int i=Array.IndexOf(formats,Files.Ext(path).TrimStart('.'));
+            using (var d=new SaveFileDialog {
+                Filter=string.Join("|",formats.Select(x=>x.ToUpperInvariant()+"|*."+x)),
+                FilterIndex=i<0 ? 2 : i+1, AddExtension=true, RestoreDirectory=true, OverwritePrompt=true,
+                FileName=Path.GetFileNameWithoutExtension(path),InitialDirectory=Path.GetDirectoryName(path) })
+            {
+                if (d.ShowDialog(this)!=DialogResult.OK) return;
+                string ext=Files.Ext(d.FileName);
+                if (dirty && string.Equals(path,d.FileName,StringComparison.OrdinalIgnoreCase) &&
+                    MessageBox.Show(this,T("Replace"),"QikImage",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+                                    MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+                Files.Commit(d.FileName,true,s=>current.Write(s,ext));
+                dirty=false;
+                LoadPath(d.FileName,true);
+            }
+        }
+        void Rotate(int turns)
+        {
+            if (!Ready || dirty || !Files.Jpeg(path)) return;
+            using (var d=new SaveFileDialog { Filter="JPEG|*.jpg", DefaultExt="jpg",RestoreDirectory=true,
+                FileName=Path.GetFileNameWithoutExtension(path)+"-"+(turns*90)+".jpg",
+                InitialDirectory=Path.GetDirectoryName(path) })
+            {
+                if (d.ShowDialog(this)!=DialogResult.OK) return;
+                if (!Files.Jpeg(d.FileName)) throw new IOException(T("Separate"));
+                Files.Rotate(path,d.FileName,turns,current.Orientation); LoadPath(d.FileName,true);
+            }
+        }
+        void Delete()
+        {
+            if (!Ready || !Discard()) return;
+            if (Core.Recycle(Handle,path)==0 || File.Exists(path)) throw new IOException(T("BinFail"));
+            ++request;
+            paths.RemoveAt(position);
+            int next=Math.Min(position,paths.Count-1);
+            current.Dispose(); undo?.Dispose(); current=undo=null;
+            path=null; position=-1; dirty=false; canvas.ShowPhoto(null); Status();
+            if (next>=0) { requested=next; LoadPath(paths[next],false); }
+        }
+        void Batch()
+        {
+            if (busy) return;
+            using (var box = new BatchBox(path))
+            {
+                box.ShowDialog(this);
+                if (path==null) return;
+                if (box.Renames!=null)
+                {
+                    int i=box.Renames.Sources.FindIndex(x=>StringComparer.OrdinalIgnoreCase.Equals(x,path));
+                    if (i>=0) path=box.Renames.Targets[i];
+                }
+                paths=Files.Folder(Path.GetDirectoryName(path));
+                position=requested=paths.FindIndex(x=>StringComparer.OrdinalIgnoreCase.Equals(x,path));
+                Status();
+            }
+        }
+        void Print() { if (Ready) PrintPhoto.Show(this,current.Image,Path.GetFileName(path)); }
+        void Fullscreen()
+        {
+            full=!full;
+            if (full)
+            {
+                oldState=WindowState;
+                oldBounds=oldState==FormWindowState.Normal ? Bounds : RestoreBounds;
+                var area=Screen.FromControl(this).Bounds;
+                WindowState=FormWindowState.Normal; FormBorderStyle=FormBorderStyle.None;
+                bar.Visible=menu.Visible=false; Bounds=area;
+            }
+            else
+            {
+                FormBorderStyle=FormBorderStyle.Sizable; Bounds=oldBounds;
+                menu.Visible=bar.Visible=true; WindowState=oldState;
+            }
+            Status(); canvas.Focus();
+        }
+        protected override bool ProcessCmdKey(ref Message msg, Keys key)
+        {
+            if (menu.Items.OfType<ToolStripMenuItem>().Any(m=>m.DropDown.Visible))
+                return base.ProcessCmdKey(ref msg,key);
+            Action action;
+            switch (key)
+            {
+                case Keys.Control|Keys.O: action=Choose; break;
+                case Keys.Control|Keys.S: case Keys.Control|Keys.Shift|Keys.S: action=SaveAs; break;
+                case Keys.Control|Keys.P: action=Print; break;
+                case Keys.Control|Keys.R: action=ResizePhoto; break;
+                case Keys.Control|Keys.Z: action=Undo; break;
+                case Keys.Control|Keys.Y: case Keys.C: action=Crop; break;
+                case Keys.B: action=Batch; break;
+                case Keys.Space: case Keys.Right: action=()=>Step(1); break;
+                case Keys.Back: case Keys.Left: action=()=>Step(-1); break;
+                case Keys.Delete: action=Delete; break;
+                case Keys.Enter: case Keys.F11: action=Fullscreen; break;
+                case Keys.D1: case Keys.NumPad1: action=()=>canvas.Zoom(1); break;
+                case Keys.F: case Keys.D0: action=()=>canvas.Zoom(0); break;
+                case Keys.Add: case Keys.Oemplus: action=()=>canvas.Zoom(canvas.Ratio*1.25f); break;
+                case Keys.Subtract: case Keys.OemMinus: action=()=>canvas.Zoom(canvas.Ratio/1.25f); break;
+                case Keys.F1: action=HelpBox; break;
+                case Keys.Escape:
+                    if (!canvas.Selection.IsEmpty) action=canvas.ClearSelection;
+                    else if (full) action=Fullscreen;
+                    else return base.ProcessCmdKey(ref msg,key);
+                    break;
+                default: return base.ProcessCmdKey(ref msg,key);
+            }
+            Try(action); return true;
+        }
+    }
+}

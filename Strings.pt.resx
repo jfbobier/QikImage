@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Tagline" xml:space="preserve"><value>Veja, converta, organize.</value></data>
+  <data name="OpenImage" xml:space="preserve"><value>Abrir uma imagem</value></data>
+  <data name="Drop" xml:space="preserve"><value>ou solte uma foto aqui</value></data>
+  <data name="File" xml:space="preserve"><value>&amp;Arquivo</value></data>
+  <data name="Image" xml:space="preserve"><value>&amp;Imagem</value></data>
+  <data name="View" xml:space="preserve"><value>&amp;Exibir</value></data>
+  <data name="Language" xml:space="preserve"><value>I&amp;dioma</value></data>
+  <data name="Help" xml:space="preserve"><value>A&amp;juda</value></data>
+  <data name="Keys" xml:space="preserve"><value>Atalhos e codecs</value></data>
+  <data name="Defaults" xml:space="preserve"><value>Aplicativos padrão…</value></data>
+  <data name="Open" xml:space="preserve"><value>Abrir…</value></data>
+  <data name="SaveAs" xml:space="preserve"><value>Salvar como…</value></data>
+  <data name="Batch" xml:space="preserve"><value>Converter e renomear em lote…</value></data>
+  <data name="Print" xml:space="preserve"><value>Imprimir…</value></data>
+  <data name="Recycle" xml:space="preserve"><value>Mover para a Lixeira</value></data>
+  <data name="Quit" xml:space="preserve"><value>Sair</value></data>
+  <data name="Undo" xml:space="preserve"><value>Desfazer</value></data>
+  <data name="Crop" xml:space="preserve"><value>Cortar seleção</value></data>
+  <data name="Clear" xml:space="preserve"><value>Limpar seleção</value></data>
+  <data name="Resize" xml:space="preserve"><value>Redimensionar…</value></data>
+  <data name="Rotate" xml:space="preserve"><value>Rotação JPEG sem perdas</value></data>
+  <data name="Next" xml:space="preserve"><value>Próxima imagem</value></data>
+  <data name="Prev" xml:space="preserve"><value>Imagem anterior</value></data>
+  <data name="Fit" xml:space="preserve"><value>Ajustar à janela</value></data>
+  <data name="Actual" xml:space="preserve"><value>Tamanho real</value></data>
+  <data name="Full" xml:space="preserve"><value>Tela cheia</value></data>
+  <data name="Discard" xml:space="preserve"><value>Descartar alterações não salvas?</value></data>
+  <data name="Loading" xml:space="preserve"><value>Abrindo imagem…</value></data>
+  <data name="Drag" xml:space="preserve"><value>Arraste para selecionar</value></data>
+  <data name="Apply" xml:space="preserve"><value>Clique na seleção para cortar</value></data>
+  <data name="Replace" xml:space="preserve"><value>Substituir o original por esta versão?</value></data>
+  <data name="BinFail" xml:space="preserve"><value>Não foi possível mover o arquivo para a Lixeira.</value></data>
+  <data name="Invalid" xml:space="preserve"><value>Não foi possível abrir a imagem. Verifique o arquivo e os codecs.</value></data>
+  <data name="Dimensions" xml:space="preserve"><value>Use de 1 a 65.535 pixels por lado e até 100 megapixels.</value></data>
+  <data name="Encoder" xml:space="preserve"><value>Não foi possível codificar. Verifique a extensão e os codecs.</value></data>
+  <data name="Images" xml:space="preserve"><value>Imagens</value></data>
+  <data name="Separate" xml:space="preserve"><value>Escolha um novo nome JPEG.</value></data>
+  <data name="Imperfect" xml:space="preserve"><value>Não é possível girar sem perdas. Pode haver blocos incompletos nas bordas.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Proportion" xml:space="preserve"><value>Manter proporções</value></data>
+  <data name="Width" xml:space="preserve"><value>Largura (px)</value></data>
+  <data name="Height" xml:space="preserve"><value>Altura (px)</value></data>
+  <data name="Filter" xml:space="preserve"><value>Reamostragem</value></data>
+  <data name="ApplySize" xml:space="preserve"><value>Redimensionar</value></data>
+  <data name="FitPage" xml:space="preserve"><value>Ajustar às margens</value></data>
+  <data name="Fill" xml:space="preserve"><value>Preencher e recortar</value></data>
+  <data name="ActualDpi" xml:space="preserve"><value>Tamanho real conforme DPI</value></data>
+  <data name="Custom" xml:space="preserve"><value>Porcentagem personalizada</value></data>
+  <data name="Scale" xml:space="preserve"><value>Escala</value></data>
+  <data name="Dpi" xml:space="preserve"><value>Resolução (DPI)</value></data>
+  <data name="Percent" xml:space="preserve"><value>Escala (%)</value></data>
+  <data name="Landscape" xml:space="preserve"><value>Paisagem</value></data>
+  <data name="Keep" xml:space="preserve"><value>Formato original (cópia)</value></data>
+  <data name="Source" xml:space="preserve"><value>Pasta de origem</value></data>
+  <data name="Target" xml:space="preserve"><value>Pasta de destino</value></data>
+  <data name="Pattern" xml:space="preserve"><value>Modelo de nome</value></data>
+  <data name="Format" xml:space="preserve"><value>Formato de saída</value></data>
+  <data name="Quality" xml:space="preserve"><value>Qualidade com perdas (%)</value></data>
+  <data name="Longest" xml:space="preserve"><value>Lado máx. (px, 0 = não)</value></data>
+  <data name="Run" xml:space="preserve"><value>Exportar cópias</value></data>
+  <data name="Example" xml:space="preserve"><value>Prévia</value></data>
+  <data name="BadName" xml:space="preserve"><value>Modelo de nome inválido.</value></data>
+  <data name="Conflict" xml:space="preserve"><value>Destino existente ou repetido. Nenhum arquivo gravado.</value></data>
+  <data name="Empty" xml:space="preserve"><value>Nenhuma imagem nesta pasta.</value></data>
+  <data name="Result" xml:space="preserve"><value>{0} exportados. {1} falhas.</value></data>
+  <data name="Stopped" xml:space="preserve"><value>Cancelado. As cópias concluídas foram mantidas.</value></data>
+  <data name="Guide" xml:space="preserve"><value>Espaço / ←   Próxima / anterior|Enter   Tela cheia|Arraste e clique dentro   Cortar|Roda   Zoom|Arraste com o botão direito   Mover|B   Exportar em lote</value></data>
+  <data name="Counter" xml:space="preserve"><value>Início / incremento</value></data>
+  <data name="Remember" xml:space="preserve"><value>Lembrar o próximo número</value></data>
+  <data name="InPlace" xml:space="preserve"><value>Renomear os originais no local</value></data>
+  <data name="RenameNow" xml:space="preserve"><value>Renomear originais</value></data>
+  <data name="Check" xml:space="preserve"><value>Testar nomes</value></data>
+  <data name="Planned" xml:space="preserve"><value>{0} arquivos • Sem conflitos</value></data>
+  <data name="Confirm" xml:space="preserve"><value>Renomear {0} arquivos originais nesta pasta?</value></data>
+  <data name="Rollback" xml:space="preserve"><value>Não foi possível restaurar estes nomes</value></data>
+  <data name="PickFiles" xml:space="preserve"><value>Escolher arquivos…</value></data>
+  <data name="AllFiles" xml:space="preserve"><value>Todas as imagens</value></data>
+  <data name="Selected" xml:space="preserve"><value>{0} selecionados</value></data>
+  <data name="Hint" xml:space="preserve"><value>$N = nome original     ### = 001, 002, …</value></data>
+  <data name="Renamed" xml:space="preserve"><value>{0} arquivos renomeados.</value></data>
+</root>

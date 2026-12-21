@@ -1,0 +1,7 @@
+/.deps/
+/bin/
+/obj/
+/.vs/
+*.user
+/*-Setup-x64.exe
+/release/

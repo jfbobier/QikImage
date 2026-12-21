@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Tagline" xml:space="preserve"><value>浏览、转换、整理。</value></data>
+  <data name="OpenImage" xml:space="preserve"><value>打开图片</value></data>
+  <data name="Drop" xml:space="preserve"><value>或将图片拖到此处</value></data>
+  <data name="File" xml:space="preserve"><value>文件(&amp;F)</value></data>
+  <data name="Image" xml:space="preserve"><value>图像(&amp;I)</value></data>
+  <data name="View" xml:space="preserve"><value>查看(&amp;V)</value></data>
+  <data name="Language" xml:space="preserve"><value>语言(&amp;L)</value></data>
+  <data name="Help" xml:space="preserve"><value>帮助(&amp;H)</value></data>
+  <data name="Keys" xml:space="preserve"><value>快捷键与编解码器</value></data>
+  <data name="Defaults" xml:space="preserve"><value>默认应用…</value></data>
+  <data name="Open" xml:space="preserve"><value>打开…</value></data>
+  <data name="SaveAs" xml:space="preserve"><value>另存为…</value></data>
+  <data name="Batch" xml:space="preserve"><value>批量转换和重命名…</value></data>
+  <data name="Print" xml:space="preserve"><value>打印…</value></data>
+  <data name="Recycle" xml:space="preserve"><value>移到回收站</value></data>
+  <data name="Quit" xml:space="preserve"><value>退出</value></data>
+  <data name="Undo" xml:space="preserve"><value>撤销</value></data>
+  <data name="Crop" xml:space="preserve"><value>裁剪选区</value></data>
+  <data name="Clear" xml:space="preserve"><value>取消选择</value></data>
+  <data name="Resize" xml:space="preserve"><value>调整大小…</value></data>
+  <data name="Rotate" xml:space="preserve"><value>JPEG 无损旋转</value></data>
+  <data name="Next" xml:space="preserve"><value>下一张</value></data>
+  <data name="Prev" xml:space="preserve"><value>上一张</value></data>
+  <data name="Fit" xml:space="preserve"><value>适应窗口</value></data>
+  <data name="Actual" xml:space="preserve"><value>实际像素</value></data>
+  <data name="Full" xml:space="preserve"><value>全屏</value></data>
+  <data name="Discard" xml:space="preserve"><value>放弃未保存的更改？</value></data>
+  <data name="Loading" xml:space="preserve"><value>正在打开图片…</value></data>
+  <data name="Drag" xml:space="preserve"><value>拖动以选择</value></data>
+  <data name="Apply" xml:space="preserve"><value>单击选区内部进行裁剪</value></data>
+  <data name="Replace" xml:space="preserve"><value>用此版本替换原图？</value></data>
+  <data name="BinFail" xml:space="preserve"><value>无法将此文件移到回收站。</value></data>
+  <data name="Invalid" xml:space="preserve"><value>无法打开图片。请检查文件和已安装的编解码器。</value></data>
+  <data name="Dimensions" xml:space="preserve"><value>每边须为 1 至 65,535 像素，最多 1 亿像素。</value></data>
+  <data name="Encoder" xml:space="preserve"><value>无法编码此格式。请检查扩展名和编解码器。</value></data>
+  <data name="Images" xml:space="preserve"><value>图片</value></data>
+  <data name="Separate" xml:space="preserve"><value>请选择新的 JPEG 文件名。</value></data>
+  <data name="Imperfect" xml:space="preserve"><value>无法无损旋转此 JPEG。边缘可能有不完整的块。</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Proportion" xml:space="preserve"><value>保持宽高比</value></data>
+  <data name="Width" xml:space="preserve"><value>宽度 (px)</value></data>
+  <data name="Height" xml:space="preserve"><value>高度 (px)</value></data>
+  <data name="Filter" xml:space="preserve"><value>重采样</value></data>
+  <data name="ApplySize" xml:space="preserve"><value>确定</value></data>
+  <data name="FitPage" xml:space="preserve"><value>适应页边距</value></data>
+  <data name="Fill" xml:space="preserve"><value>填充并裁剪边缘</value></data>
+  <data name="ActualDpi" xml:space="preserve"><value>按指定 DPI 实际大小</value></data>
+  <data name="Custom" xml:space="preserve"><value>自定义百分比</value></data>
+  <data name="Scale" xml:space="preserve"><value>缩放</value></data>
+  <data name="Dpi" xml:space="preserve"><value>图像 DPI</value></data>
+  <data name="Percent" xml:space="preserve"><value>比例 (%)</value></data>
+  <data name="Landscape" xml:space="preserve"><value>横向</value></data>
+  <data name="Keep" xml:space="preserve"><value>原始格式（复制）</value></data>
+  <data name="Source" xml:space="preserve"><value>源文件夹</value></data>
+  <data name="Target" xml:space="preserve"><value>输出文件夹</value></data>
+  <data name="Pattern" xml:space="preserve"><value>文件名模板</value></data>
+  <data name="Format" xml:space="preserve"><value>输出格式</value></data>
+  <data name="Quality" xml:space="preserve"><value>有损质量 (%)</value></data>
+  <data name="Longest" xml:space="preserve"><value>最长边 (px，0 为关闭)</value></data>
+  <data name="Run" xml:space="preserve"><value>导出副本</value></data>
+  <data name="Example" xml:space="preserve"><value>预览</value></data>
+  <data name="BadName" xml:space="preserve"><value>文件名模板无效。</value></data>
+  <data name="Conflict" xml:space="preserve"><value>目标文件重复或已存在。未写入文件。</value></data>
+  <data name="Empty" xml:space="preserve"><value>该文件夹中没有图片。</value></data>
+  <data name="Result" xml:space="preserve"><value>已导出 {0} 张，失败 {1} 张。</value></data>
+  <data name="Stopped" xml:space="preserve"><value>已取消。已完成的副本已保留。</value></data>
+  <data name="Guide" xml:space="preserve"><value>空格 / ←   下一张 / 上一张|回车   全屏|拖动后单击选区内部   裁剪|滚轮   缩放|右键拖动   平移|B   批量导出</value></data>
+  <data name="Counter" xml:space="preserve"><value>起始值 / 步长</value></data>
+  <data name="Remember" xml:space="preserve"><value>记住下一个编号</value></data>
+  <data name="InPlace" xml:space="preserve"><value>在原文件夹中重命名</value></data>
+  <data name="RenameNow" xml:space="preserve"><value>重命名原文件</value></data>
+  <data name="Check" xml:space="preserve"><value>测试文件名</value></data>
+  <data name="Planned" xml:space="preserve"><value>{0} 个文件，无冲突</value></data>
+  <data name="Confirm" xml:space="preserve"><value>在此文件夹中重命名 {0} 个原文件？</value></data>
+  <data name="Rollback" xml:space="preserve"><value>无法恢复以下文件名</value></data>
+  <data name="PickFiles" xml:space="preserve"><value>选择文件…</value></data>
+  <data name="AllFiles" xml:space="preserve"><value>所有图片</value></data>
+  <data name="Selected" xml:space="preserve"><value>已选择 {0} 个</value></data>
+  <data name="Hint" xml:space="preserve"><value>$N = 原文件名     ### = 001, 002, …</value></data>
+  <data name="Renamed" xml:space="preserve"><value>已重命名 {0} 个文件。</value></data>
+</root>
