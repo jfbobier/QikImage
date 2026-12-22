@@ -15,6 +15,7 @@ namespace Photos.Tests
         readonly List<(string Type,byte[] Box)> properties=new List<(string,byte[])>();
         readonly List<(string Type,int From,int[] To)> references=new List<(string,int,int[])>();
         readonly List<(string Type,int Id,int[] Entities)> groups=new List<(string,int,int[])>();
+        readonly Dictionary<int,string> types=new Dictionary<int,string>();
         public int Primary=1;
         public bool MediaFirst;
         public bool Movie;
@@ -31,6 +32,7 @@ namespace Photos.Tests
             items.Add(new Item { Id=id,Properties=associated,Payload=payload });
         }
         public void Reference(string type,int from,params int[] to) => references.Add((type,from,to));
+        public void Type(int id,string type) => types[id]=type;
         public void Group(string type,int id,params int[] entities) => groups.Add((type,id,entities));
 
         public byte[] Build()
@@ -66,6 +68,10 @@ namespace Photos.Tests
                 Full("pitm",0,0,U16(Primary)),
                 Full("iloc",0,0,iloc.ToArray())
             };
+            var info=new List<byte[]>{U16(items.Count)};
+            info.AddRange(items.Select(i=>Full("infe",2,0,U16(i.Id),U16(0),
+                Ascii(types.TryGetValue(i.Id,out string type) ? type : "hvc1"),U8(0))));
+            children.Add(Full("iinf",0,0,info.ToArray()));
             if (references.Count>0)
                 children.Add(Full("iref",0,0,references.Select(r=>
                     Box(r.Type,U16(r.From),U16(r.To.Length),Cat(r.To.Select(U16).ToArray()))).ToArray()));

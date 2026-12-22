@@ -89,13 +89,41 @@ namespace Photos
             Require(result!=null); return result;
         }
 
-        // Turn the primary image with its thumbnails and auxiliary images such as
-        // alpha and depth, including those of a thumbnail. Metadata may describe
-        // any of them. Refuse any other image that depends on one of them, such as
-        // a derived ISO 21496-1 tone map: whether a reader applies the input's
-        // rotation before the derivation cannot be told from the file.
-        static HashSet<int> LinkedItems(List<Box> meta,int primary)
+        // Item types from the item information box. Entries before version 2 carry none.
+        static Dictionary<int,string> ItemTypes(List<Box> meta)
         {
+            var types=new Dictionary<int,string>();
+            foreach (var info in meta.Where(b=>b.Type=="iinf"))
+            {
+                var r=info.Body();
+                int v=r.Version();
+                r.Read(v==0?2:4);
+                foreach (var entry in Boxes(r).Where(b=>b.Type=="infe"))
+                {
+                    // The hidden flag may be set, so read the header by hand.
+                    var e=entry.Body();
+                    int version=e.Read(1); e.Read(3);
+                    if (version<2) continue;
+                    int id=e.Read(version==2?2:4);
+                    e.Read(2);
+                    Require(e.End-e.At>=4);
+                    types[id]=Encoding.ASCII.GetString(e.Data,e.At,4);
+                }
+            }
+            return types;
+        }
+
+        // Turn the primary image with its thumbnails and auxiliary images such as
+        // alpha, depth and Apple's HDR gain map, including those of a thumbnail.
+        // An ISO 21496-1 tone map ('tmap') derived from them is the preferred HDR
+        // rendition, as iPhones write it since iOS 18. Windows takes the orientation
+        // from that item, so it turns too, with its gain map input; each tone map is
+        // returned with its inputs, which must start at the same angle. Metadata may
+        // describe any of them. Refuse any other image that depends on one of them,
+        // such as an overlay, since its rendering could keep the old orientation.
+        static HashSet<int> LinkedItems(List<Box> meta,int primary,List<int[]> together)
+        {
+            var types=ItemTypes(meta);
             var links=new List<(string Type,int From,List<int> To)>();
             foreach (var refs in meta.Where(b=>b.Type=="iref"))
             {
@@ -115,10 +143,23 @@ namespace Photos
             for (bool grew=true;grew;)
             {
                 grew=false;
-                foreach (var link in links.Where(l=>(l.Type=="thmb" || l.Type=="auxl") && l.To.Any(ids.Contains)))
+                foreach (var link in links.Where(l=>l.To.Any(ids.Contains)))
                 {
-                    Require(link.To.Count==1);
-                    grew|=ids.Add(link.From);
+                    if (link.Type=="thmb" || link.Type=="auxl")
+                    {
+                        Require(link.To.Count==1);
+                        grew|=ids.Add(link.From);
+                    }
+                    else if (link.Type=="dimg" && !ids.Contains(link.From) &&
+                             types.TryGetValue(link.From,out string type) && type=="tmap")
+                    {
+                        // The inputs are the base image and the gain map, in that order.
+                        Require(link.To.Count==2);
+                        ids.Add(link.From);
+                        ids.UnionWith(link.To);
+                        together.Add(new[]{link.From,link.To[0],link.To[1]});
+                        grew=true;
+                    }
                 }
             }
             foreach (var link in links.Where(l=>l.Type!="cdsc" && !ids.Contains(l.From)))
@@ -144,7 +185,7 @@ namespace Photos
 
         // Never edit a shared property in place. A different image in the same
         // collection may refer to it. Reuse an equivalent angle when available.
-        static byte[] Properties(Box iprp,HashSet<int> targets,int turns)
+        static byte[] Properties(Box iprp,HashSet<int> targets,int turns,List<int[]> together)
         {
             var parts=Boxes(iprp.Body());
             var ipco=One(parts,"ipco"); var ipma=One(parts,"ipma");
@@ -164,6 +205,7 @@ namespace Photos
             var entries=new MemoryStream();
             var additional=new MemoryStream();
             var done=new HashSet<int>();
+            var before=new Dictionary<int,int>();
             for(int i=0;i<count;++i)
             {
                 int item=r.Read(2+2*version),n=r.Read(1);
@@ -187,6 +229,7 @@ namespace Photos
                         Require(type!="imir" && !(type=="clap" && slot!=-1));
                         if (type=="irot") { Require(slot==-1); slot=j; old=angles[index]; }
                     }
+                    before[item]=old;
                     int angle=(old+4-turns)%4; // HEIF counts counterclockwise quarter turns.
                     int use=angles.FirstOrDefault(x=>x.Value==angle).Key;
                     if(use==0)
@@ -203,6 +246,8 @@ namespace Photos
                 foreach (int reference in refs) Number(entries,width,reference);
             }
             Require(r.At==r.End && done.SetEquals(targets));
+            // A tone map and its inputs that disagree follow another convention.
+            foreach (var set in together) Require(set.All(i=>before[i]==before[set[0]]));
             var output=new MemoryStream();
             output.Write(iprp.Data,iprp.Start,8);
             foreach (var b in parts)
@@ -269,10 +314,11 @@ namespace Photos
             var children=Boxes(r);
             var pitm=One(children,"pitm").Body();
             int v=pitm.Version(); Require(v<=1);
-            var targets=LinkedItems(children,pitm.Read(v==0?2:4));
+            var together=new List<int[]>();
+            var targets=LinkedItems(children,pitm.Read(v==0?2:4),together);
             Groups(children,targets);
             var iprp=One(children,"iprp");
-            var replacement=Properties(iprp,targets,turns);
+            var replacement=Properties(iprp,targets,turns,together);
             int growth=replacement.Length-(iprp.End-iprp.Start);
             Rebase(One(children,"iloc"),media,meta.End,growth);
             Put(source,meta.Start,4,meta.End-meta.Start+growth);

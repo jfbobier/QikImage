@@ -74,7 +74,7 @@ The viewer displays the first frame in 8-bit BGRA. For a layered Photoshop file 
 Open the unedited file and choose a **new** destination. QikImage refuses unsupported transformations and existing destinations. The meaning of lossless depends on the format.
 
 - **JPEG** rotates compressed coefficients. If an incomplete edge block would require trimming pixels, the operation stops. An embedded preview can retain the old orientation.
-- **HEIC / HEIF** changes the `irot` property for the primary still image, its thumbnails and their auxiliary images such as alpha and depth maps. Compressed media bytes are unchanged. Readers that ignore this property may show the old orientation. Mirrored images, movie tracks, images derived from the primary such as an HDR gain-map tone map, alternative groups and other unsupported layouts are refused.
+- **HEIC / HEIF** changes the `irot` property for the primary still image, its thumbnails, their auxiliary images such as alpha, depth and gain maps, and the HDR tone map that iPhones write since iOS 18. Compressed media bytes are unchanged. Readers that ignore this property may show the old orientation. Mirrored images, movie tracks, overlays and other images derived from the primary, tone maps whose rotation differs from the photo's and other unsupported layouts are refused.
 - **PNG** rotates the original samples, preserving bit depth, palettes, transparency and common color profiles. Compression changes. Optional text and EXIF are omitted. Animated PNGs are refused.
 
 ## Performance
