@@ -32,13 +32,17 @@ namespace Photos
         bool Ready => !busy && current!=null;
         bool Selected => Ready && !canvas.Selection.IsEmpty;
 
-        internal Viewer(string initial)
+        internal Viewer(FirstOpen initial)
         {
             Text="QikImage"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            BackColor=canvas.BackColor;
             Font = new Font("Segoe UI",10);
             StartPosition=FormStartPosition.CenterScreen;
             AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
             MinimumSize=new Size(480,350); ClientSize=new Size(1010,680);
+            SuspendLayout();
+            menu.SuspendLayout();
+            bar.SuspendLayout();
             AllowDrop=true; KeyPreview=true; MainMenuStrip=menu;
             menu.Font=Font;
             menu.Padding=new Padding(8,4,8,4);
@@ -51,10 +55,20 @@ namespace Photos
             canvas.Changed=Status;
             DragEnter+=(s,e)=>{ if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect=DragDropEffects.Copy; };
             DragDrop+=(s,e)=>{ var files=(string[])e.Data.GetData(DataFormats.FileDrop); if (files?.Length>0) Open(files[0]); };
-            Shown+=(s,e)=>{ canvas.Focus(); if (initial!=null) Open(initial); };
+            if (initial!=null)
+            {
+                canvas.Waiting=true;
+                bar.Visible=true;
+                Shown+=(s,e)=>LoadPath(null,true,initial);
+                Disposed+=(s,e)=>initial.Dispose();
+            }
+            Shown+=(s,e)=>canvas.Focus();
             FormClosing+=(s,e)=>{ e.Cancel=!Discard(); if (!e.Cancel) request++; };
             FormClosed+=(s,e)=>{ current?.Dispose(); undo?.Dispose(); };
-            Menus(); Status();
+            Menus();
+            bar.ResumeLayout(false);
+            menu.ResumeLayout(false);
+            ResumeLayout(true);
         }
         sealed class MenuColors : ProfessionalColorTable
         {
@@ -67,12 +81,25 @@ namespace Photos
         }
         void Menus()
         {
-            menu.Items.Clear(); predicates.Clear();
-            ToolStripMenuItem Root(string key)
+            while (menu.Items.Count>0) menu.Items[0].Dispose();
+            predicates.Clear();
+            void Root(string key,Action<ToolStripMenuItem> populate)
             {
                 var m = new ToolStripMenuItem(T(key));
-                m.DropDownOpening+=(s,e)=>{ foreach (var p in predicates) p.Item1.Enabled=p.Item2(); };
-                menu.Items.Add(m); return m;
+                // Keep mouse and mnemonic activation available from the first frame.
+                var placeholder=new ToolStripMenuItem();
+                m.DropDownItems.Add(placeholder);
+                m.DropDownOpening+=(s,e)=>
+                {
+                    if (placeholder!=null)
+                    {
+                        placeholder.Dispose();
+                        placeholder=null;
+                        populate(m);
+                    }
+                    foreach (var p in predicates) p.Item1.Enabled=p.Item2();
+                };
+                menu.Items.Add(m);
             }
             void Add(ToolStripMenuItem root, string key, Action act, string hint="", Func<bool> enabled=null)
             {
@@ -80,44 +107,54 @@ namespace Photos
                 root.DropDownItems.Add(item);
                 if (enabled!=null) predicates.Add(Tuple.Create((ToolStripItem)item,enabled));
             }
-            var file=Root("File");
-            Add(file,"Open",Choose,"Ctrl+O");
-            Add(file,"SaveAs",SaveAs,"Ctrl+S",()=>Ready);
-            Add(file,"Batch",Batch,"B");
-            Add(file,"Print",Print,"Ctrl+P",()=>Ready);
-            file.DropDownItems.Add(new ToolStripSeparator());
-            Add(file,"Recycle",Delete,"Del",()=>Ready);
-            Add(file,"Quit",Close,"Alt+F4");
-            var image=Root("Image");
-            Add(image,"Undo",Undo,"Ctrl+Z",()=>Ready && undo!=null);
-            Add(image,"Crop",Crop,"Ctrl+Y",()=>Selected);
-            Add(image,"Clear",canvas.ClearSelection,"Esc",()=>Selected);
-            Add(image,"Resize",ResizePhoto,"Ctrl+R",()=>Ready);
-            var rotation = new ToolStripMenuItem(T("Rotate"));
-            image.DropDownItems.Add(rotation);
-            predicates.Add(Tuple.Create((ToolStripItem)rotation,(Func<bool>)(()=>Ready && !dirty && Files.RotationFormat(path)!=null)));
-            foreach (int turn in new[]{1,2,3})
-                rotation.DropDownItems.Add("+"+(turn*90)+"° …",null,(a,b)=>Try(()=>Rotate(turn)));
-            var view=Root("View");
-            Add(view,"Next",()=>Step(1),"Space",()=>paths.Count>1);
-            Add(view,"Prev",()=>Step(-1),"←",()=>paths.Count>1);
-            view.DropDownItems.Add(new ToolStripSeparator());
-            Add(view,"Fit",()=>canvas.Zoom(0),"F",()=>Ready);
-            Add(view,"Actual",()=>canvas.Zoom(1),"1",()=>Ready);
-            Add(view,"Full",Fullscreen,"Enter");
-            var language=Root("Language");
-            for (int i=0;i<Names.Length;i++)
+            Root("File",file=>
             {
-                string code=Codes[i];
-                var l = new ToolStripMenuItem(Names[i]) { Checked=CultureInfo.CurrentUICulture.Name==code };
-                l.Click+=(a,b)=>BeginInvoke((Action)(()=>Try(()=>{ Set(code,true); Menus(); Status(); canvas.Invalidate(); })));
-                language.DropDownItems.Add(l);
-            }
-            var help=Root("Help");
-            Add(help,"Keys",HelpBox,"F1");
-            Add(help,"Defaults",()=>System.Diagnostics.Process.Start("ms-settings:defaultapps?registeredAppMachine=QikImage"));
+                Add(file,"Open",Choose,"Ctrl+O");
+                Add(file,"SaveAs",SaveAs,"Ctrl+S",()=>Ready);
+                Add(file,"Batch",Batch,"B");
+                Add(file,"Print",Print,"Ctrl+P",()=>Ready);
+                file.DropDownItems.Add(new ToolStripSeparator());
+                Add(file,"Recycle",Delete,"Del",()=>Ready);
+                Add(file,"Quit",Close,"Alt+F4");
+            });
+            Root("Image",image=>
+            {
+                Add(image,"Undo",Undo,"Ctrl+Z",()=>Ready && undo!=null);
+                Add(image,"Crop",Crop,"Ctrl+Y",()=>Selected);
+                Add(image,"Clear",canvas.ClearSelection,"Esc",()=>Selected);
+                Add(image,"Resize",ResizePhoto,"Ctrl+R",()=>Ready);
+                var rotation = new ToolStripMenuItem(T("Rotate"));
+                image.DropDownItems.Add(rotation);
+                predicates.Add(Tuple.Create((ToolStripItem)rotation,(Func<bool>)(()=>Ready && !dirty && Files.RotationFormat(path)!=null)));
+                foreach (int turn in new[]{1,2,3})
+                    rotation.DropDownItems.Add("+"+(turn*90)+"° …",null,(a,b)=>Try(()=>Rotate(turn)));
+            });
+            Root("View",view=>
+            {
+                Add(view,"Next",()=>Step(1),"Space",()=>paths.Count>1);
+                Add(view,"Prev",()=>Step(-1),"←",()=>paths.Count>1);
+                view.DropDownItems.Add(new ToolStripSeparator());
+                Add(view,"Fit",()=>canvas.Zoom(0),"F",()=>Ready);
+                Add(view,"Actual",()=>canvas.Zoom(1),"1",()=>Ready);
+                Add(view,"Full",Fullscreen,"Enter");
+            });
+            Root("Language",language=>
+            {
+                for (int i=0;i<Names.Length;i++)
+                {
+                    string code=Codes[i];
+                    var l = new ToolStripMenuItem(Names[i]) { Checked=CultureInfo.CurrentUICulture.Name==code };
+                    l.Click+=(a,b)=>BeginInvoke((Action)(()=>Try(()=>{ Set(code,true); Menus(); Status(); canvas.Invalidate(); })));
+                    language.DropDownItems.Add(l);
+                }
+            });
+            Root("Help",help=>
+            {
+                Add(help,"Keys",HelpBox,"F1");
+                Add(help,"Defaults",()=>System.Diagnostics.Process.Start("ms-settings:defaultapps?registeredAppMachine=QikImage"));
+            });
         }
-        void HelpBox() => MessageBox.Show(this,T("Guide").Replace("|","\n")+"\n\nQikImage 0.2.0    ·    MIT\n"+
+        void HelpBox() => MessageBox.Show(this,T("Guide").Replace("|","\n")+"\n\nQikImage 0.3.0    ·    MIT\n"+
             "Windows Imaging Component   +   libjpeg-turbo\nImageMagick 7    "+(Core.HasExtra()!=0 ? "✓" : "—"),"QikImage");
         void Try(Action action)
         {
@@ -135,7 +172,7 @@ namespace Photos
             string title=(dirty ? "* " : "")+(path==null ? "" : Path.GetFileName(path)+"  –  ")+"QikImage";
             if (Text!=title) Text=title;
             info.Text=busy ? T("Loading") : current==null ? "" :
-                $"{current.Image.Width} × {current.Image.Height} px     {canvas.Ratio:P0}     "+
+                $"{current.Width} × {current.Height} px     {canvas.Ratio:P0}     "+
                 (r.IsEmpty ? T("Drag") : T("Apply"));
             coords.Text=(p.HasValue ? $"X {p.Value.X}   Y {p.Value.Y}" : "")+
                 (r.IsEmpty ? "" : $"     W {r.Width}   H {r.Height}");
@@ -157,20 +194,35 @@ namespace Photos
             requested=(requested+delta+paths.Count)%paths.Count;
             LoadPath(paths[requested],false);
         }
-        async void LoadPath(string file,bool refresh)
+        async void LoadPath(string file,bool refresh,FirstOpen initial=null)
         {
             int mine=++request;
-            busy=true; bar.Visible=!full; Status();
+            busy=true; bar.Visible=!full;
+            if (initial==null || !initial.Ready.IsCompleted) Status();
             Photo next=null;
             try
             {
-                await reader.WaitAsync();
-                try
+                if (initial!=null)
                 {
+                    await initial.Ready;
                     if (mine!=request) return;
-                    next=await Task.Run(()=>Photo.Load(file));
+                    file=initial.File;
+                    if (initial.Failure is InvalidDataException)
+                        throw new InvalidDataException(T("Invalid")+"\n"+Path.GetFileName(file));
+                    if (initial.Failure!=null) throw initial.Failure;
+                    next=initial.Take();
+                    if (next==null) return;
                 }
-                finally { reader.Release(); }
+                else
+                {
+                    await reader.WaitAsync();
+                    try
+                    {
+                        if (mine!=request) return;
+                        next=await Task.Run(()=>Photo.Load(file));
+                    }
+                    finally { reader.Release(); }
+                }
                 if (mine!=request) return;
                 // A large folder should never delay the first paint.
                 if (refresh) paths=new List<string>{file};
@@ -179,11 +231,12 @@ namespace Photos
                 requested=position;
                 current?.Dispose(); undo?.Dispose(); undo=null;
                 current=next; next=null; path=file; dirty=false;
+                canvas.Waiting=false;
+                busy=false;
                 canvas.ShowPhoto(current);
                 if (refresh)
                 {
-                    busy=false;
-                    Status();
+                    // Let Windows paint the parent and its children in normal order.
                     List<string> listing;
                     try { listing=await Task.Run(()=>Files.Folder(Path.GetDirectoryName(file))); }
                     catch (IOException) { return; }
@@ -200,8 +253,10 @@ namespace Photos
             finally
             {
                 next?.Dispose();
+                initial?.Dispose();
                 if (mine==request && !Disposing && !IsDisposed)
                 {
+                    if (canvas.Waiting) { canvas.Waiting=false; canvas.Invalidate(); }
                     busy=false; bar.Visible=!full && current!=null; Status();
                 }
             }

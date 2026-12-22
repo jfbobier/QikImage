@@ -58,6 +58,21 @@ namespace Photos
                     }
                     File.WriteAllText(Path.Combine(tmp,"été 3.webm"),"video");
                     File.WriteAllText(Path.Combine(tmp,"été 1.mp4"),"video");
+                    using (var first=new FirstOpen(jpeg))
+                    {
+                        first.Ready.GetAwaiter().GetResult();
+                        using (var photo=first.Take())
+                            Check(photo?.Size==new Size(96,64) && first.Take()==null,"transfer first image exactly once");
+                    }
+                    var closed=new FirstOpen(png);
+                    closed.Dispose();
+                    closed.Ready.GetAwaiter().GetResult();
+                    Check(closed.Take()==null,"close during first open");
+                    using (var missing=new FirstOpen(Path.Combine(tmp,"missing.jpg")))
+                    {
+                        missing.Ready.GetAwaiter().GetResult();
+                        Check(missing.Failure is InvalidDataException && missing.Take()==null,"first open reports invalid file");
+                    }
                     var list=Files.Folder(tmp);
                     Check(list.Count==3 && list.IndexOf(jpeg)<list.IndexOf(png),"natural sort, skip movies");
                     string turned=jpeg;
@@ -104,6 +119,16 @@ namespace Photos
                         }
                         Check(targetBitmap.GetPixel(4,4).R>205 && targetBitmap.GetPixel(4,28).B>125,
                               "native rendering preserves top and bottom colors");
+                        using (var actualSize=new Bitmap(100,68))
+                        {
+                            using (var screen=Graphics.FromImage(actualSize))
+                            {
+                                screen.Clear(Color.Lime);
+                                Check(opaque.PaintFit(screen,new Rectangle(2,2,96,64)),"native actual-size paint");
+                            }
+                            Check(actualSize.GetPixel(6,6).R>205 && actualSize.GetPixel(6,58).B>125 &&
+                                  actualSize.GetPixel(1,1).G==255,"native actual-size orientation and margins");
+                        }
                     }
                     using (var originalPng=Photo.Load(pngTest))
                     for (int turn=1;turn<=3;turn++)
@@ -196,7 +221,7 @@ namespace Photos
                         }
                         Check(resize.WidthPx==1920,"render viewer and dialogs");
                     }
-                    using (var actual=new Viewer(jpeg) { Opacity=0,ShowInTaskbar=false,
+                    using (var actual=new Viewer(new FirstOpen(jpeg)) { Opacity=0,ShowInTaskbar=false,
                         StartPosition=FormStartPosition.Manual,Location=new Point(-15000,-15000) })
                     {
                         // Run with the same message loop as the production app. Manually pumping
@@ -225,8 +250,25 @@ namespace Photos
                                 string count=" / "+Files.Folder(tmp).Count;
                                 Check(await Until(()=>actual.Text.StartsWith(Path.GetFileName(jpeg)) &&
                                      status.Items[2].Text.EndsWith(count)),"open and enumerate folder in viewer");
+                                var roots=actual.MainMenuStrip.Items.OfType<ToolStripMenuItem>().ToArray();
+                                int[] counts={7,5,6,5,2};
+                                for (int i=0;i<counts.Length;i++)
+                                {
+                                    var root=roots[i];
+                                    root.ShowDropDown();
+                                    root.DropDown.Close();
+                                    root.ShowDropDown();
+                                    Check(root.DropDownItems.Count==counts[i] && root.DropDownItems[0].Text.Length>0,
+                                          "menu opens twice "+root.Text);
+                                    root.DropDown.Close();
+                                }
+                                Check(roots[0].DropDownItems[1].Enabled && !roots[1].DropDownItems[1].Enabled,
+                                      "menu actions reflect selection");
+                                actual.Controls.OfType<Canvas>().Single().Focus();
+                                await Task.Yield();
+                                Check(roots.All(r=>!r.DropDown.Visible),"all menus closed");
                                 Key(Keys.Space);
-                                Check(await Until(()=>actual.Text.StartsWith(Path.GetFileName(png))),"Space skips video");
+                                Check(await Until(()=>actual.Text.StartsWith(Path.GetFileName(png))),"Space skips video, current title "+actual.Text);
                                 Key(Keys.Enter);
                                 Check(actual.FormBorderStyle==FormBorderStyle.None && !status.Visible,"fullscreen enters");
                                 Key(Keys.Enter);

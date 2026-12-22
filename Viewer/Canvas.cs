@@ -11,7 +11,7 @@ namespace Photos
     internal sealed class Canvas : Control
     {
         public static readonly Color Accent = Color.FromArgb(114,235,209);
-        readonly Image logo;
+        Image logo;
         readonly Timer settle = new Timer { Interval = 125 };
         Photo source;
         Bitmap image => source?.Image;
@@ -23,36 +23,37 @@ namespace Photos
         public Rectangle Selection { get; private set; }
         public Point? Pixel { get; private set; }
         public Action Changed, Open, Crop;
-        public float Ratio => image == null ? 1 : scale>0 ? scale :
-            Math.Min(1f,Math.Min(Math.Max(1,Width)/(float)image.Width,Math.Max(1,Height)/(float)image.Height));
+        public bool Waiting { get; set; }
+        public float Ratio => source == null ? 1 : scale>0 ? scale :
+            Math.Min(1f,Math.Min(Math.Max(1,Width)/(float)source.Width,Math.Max(1,Height)/(float)source.Height));
         RectangleF Area
         {
             get
             {
-                float w = image.Width*Ratio, h = image.Height*Ratio;
+                float w = source.Width*Ratio, h = source.Height*Ratio;
                 return new RectangleF((Width-w)/2+pan.X,(Height-h)/2+pan.Y,w,h);
             }
         }
         public Canvas()
         {
             DoubleBuffered = ResizeRedraw = true;
+            SetStyle(ControlStyles.Opaque,true);
             BackColor = Color.FromArgb(14,21,30);
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("photo.png"))
-            using (var im = Image.FromStream(s)) logo = new Bitmap(im);
             settle.Tick += (a,b)=>{ settle.Stop(); moving=false; Invalidate(); };
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { settle.Dispose(); logo.Dispose(); }
+            if (disposing) { settle.Dispose(); logo?.Dispose(); }
             base.Dispose(disposing);
         }
         public void ShowPhoto(Photo photo)
         {
             source = photo;
             Pixel=null;
+            scale=0; pan=PointF.Empty;
+            settle.Stop(); moving=false;
+            Cursor = source==null ? Cursors.Default : Cursors.Cross;
             ClearSelection();
-            Cursor = image==null ? Cursors.Default : Cursors.Cross;
-            Zoom(0);
         }
         public void ClearSelection()
         {
@@ -63,15 +64,15 @@ namespace Photos
         }
         public void Zoom(float factor, Point? anchor=null)
         {
-            if (image==null) return;
+            if (source==null) return;
             var before = Area;
             var oldRatio = Ratio;
             scale = factor<=0 ? 0 : Math.Max(0.001f,Math.Min(32,factor));
             if (anchor.HasValue)
             {
                 Point p = anchor.Value;
-                pan = new PointF(p.X-(p.X-before.Left)*Ratio/oldRatio-(Width-image.Width*Ratio)/2,
-                    p.Y-(p.Y-before.Top)*Ratio/oldRatio-(Height-image.Height*Ratio)/2);
+                pan = new PointF(p.X-(p.X-before.Left)*Ratio/oldRatio-(Width-source.Width*Ratio)/2,
+                    p.Y-(p.Y-before.Top)*Ratio/oldRatio-(Height-source.Height*Ratio)/2);
             }
             else pan = PointF.Empty;
             UpdateLayout();
@@ -79,12 +80,12 @@ namespace Photos
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            if (image!=null) UpdateLayout();
+            if (source!=null) UpdateLayout();
         }
         void UpdateLayout()
         {
-            float dx = Math.Max(0,(image.Width*Ratio-Width)/2);
-            float dy = Math.Max(0,(image.Height*Ratio-Height)/2);
+            float dx = Math.Max(0,(source.Width*Ratio-Width)/2);
+            float dy = Math.Max(0,(source.Height*Ratio-Height)/2);
             pan.X = Math.Min(dx,Math.Max(-dx,pan.X));
             pan.Y = Math.Min(dy,Math.Max(-dy,pan.Y));
             moving = true;
@@ -94,17 +95,17 @@ namespace Photos
         Point ToPixel(Point p)
         {
             var a = Area;
-            return new Point(Math.Max(0,Math.Min(image.Width-1,(int)((p.X-a.Left)/Ratio))),
-                Math.Max(0,Math.Min(image.Height-1,(int)((p.Y-a.Top)/Ratio))));
+            return new Point(Math.Max(0,Math.Min(source.Width-1,(int)((p.X-a.Left)/Ratio))),
+                Math.Max(0,Math.Min(source.Height-1,(int)((p.Y-a.Top)/Ratio))));
         }
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            if (image!=null) Zoom(Ratio*(float)Math.Pow(1.2,e.Delta/120.0),e.Location);
+            if (source!=null) Zoom(Ratio*(float)Math.Pow(1.2,e.Delta/120.0),e.Location);
         }
         protected override void OnMouseDown(MouseEventArgs e)
         {
             Focus();
-            if (image==null) { if (open.Contains(e.Location)) Open?.Invoke(); return; }
+            if (source==null) { if (open.Contains(e.Location)) Open?.Invoke(); return; }
             if (e.Button==MouseButtons.Middle || e.Button==MouseButtons.Right)
             {
                 dragging=Capture=true; old=e.Location; Cursor=Cursors.SizeAll; return;
@@ -118,7 +119,7 @@ namespace Photos
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            if (image==null) { Cursor=open.Contains(e.Location) ? Cursors.Hand : Cursors.Default; return; }
+            if (source==null) { Cursor=open.Contains(e.Location) ? Cursors.Hand : Cursors.Default; return; }
             var p = ToPixel(e.Location);
             Pixel = Area.Contains(e.Location) ? p : (Point?)null;
             if (dragging)
@@ -143,28 +144,30 @@ namespace Photos
         protected override void OnMouseUp(MouseEventArgs e)
         {
             marking=dragging=Capture=false;
-            Cursor=image==null ? Cursors.Default : Cursors.Cross;
+            Cursor=source==null ? Cursors.Default : Cursors.Cross;
         }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (image==null) { Welcome(g); return; }
+            g.Clear(BackColor);
+            if (source==null) { if (!Waiting) Welcome(g); return; }
             var a = Area;
             g.InterpolationMode = Ratio>=2 ? InterpolationMode.NearestNeighbor :
                 (moving ? InterpolationMode.Bilinear : InterpolationMode.HighQualityBicubic);
             g.PixelOffsetMode=PixelOffsetMode.Half;
-            if (Ratio==1) g.DrawImageUnscaled(image,(int)a.X,(int)a.Y);
-            else if (scale==0 && Ratio<1 && source.PaintFit(g,Rectangle.Round(a)))
+            // Give native code the WinForms back buffer. The background, image
+            // and selection are presented together, including after a resize.
+            if (scale==0 && source.PaintFit(g,Rectangle.Round(a)))
             {
-                // The native downscale is already filtered, so no delayed repaint.
                 settle.Stop(); moving=false;
             }
+            else if (Ratio==1) g.DrawImageUnscaled(image,(int)a.X,(int)a.Y);
             else
             {
                 using (var wrap = new ImageAttributes())
                 {
                     wrap.SetWrapMode(WrapMode.TileFlipXY);
-                    g.DrawImage(image,Rectangle.Round(a),0,0,image.Width,image.Height,GraphicsUnit.Pixel,wrap);
+                    g.DrawImage(image,Rectangle.Round(a),0,0,source.Width,source.Height,GraphicsUnit.Pixel,wrap);
                 }
             }
             if (Selection.IsEmpty) return;
@@ -179,6 +182,9 @@ namespace Photos
         }
         void Welcome(Graphics g)
         {
+            if (logo==null)
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("photo.png"))
+                using (var im = Image.FromStream(s)) logo = new Bitmap(im);
             float d = Math.Min(DeviceDpi/96f,Math.Min(Width/400f,Height/315f));
             if (d<=0) return;
             int cx = Width/2, cy = Height/2;

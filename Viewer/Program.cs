@@ -36,15 +36,23 @@ namespace Photos
         [STAThread]
         static int Main(string[] args)
         {
+            bool test=args.Length==1 && args[0]=="--self-test";
+            using (var initial=args.Length==0 || test ? null : new FirstOpen(args[0]))
+                return Run(initial,test);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int Run(FirstOpen initial,bool test)
+        {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Locale.Start();
-            if (args.Length==1 && args[0]=="--self-test")
+            if (test)
             {
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
                 return Tests.Run();
             }
-            Application.Run(new Viewer(args.Length==0 ? null : args[0]));
+            Application.Run(new Viewer(initial));
             return 0;
         }
     }

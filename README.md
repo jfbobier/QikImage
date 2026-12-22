@@ -32,6 +32,8 @@ The Windows builds are unsigned. Windows may display a publisher warning. Compar
 
 The status bar uses zero-based image coordinates and shows selection width and height in pixels. The Language menu switches between English, French, Spanish, Portuguese and Simplified Chinese. English is the initial language.
 
+When you open a file from Explorer or the command line, a worker decodes the image while the main thread builds the window. The viewer can display the photo while it scans the folder in the background. Each menu loads its commands the first time you open it.
+
 ## Batch numbering and conversion
 
 Press **B** for a folder or use **Select files** for a subset. Files are processed in natural filename order. Use **Test names** to inspect the complete list before anything changes.
@@ -80,6 +82,8 @@ For a WSL checkout, run `bash build-wsl.sh` from the repository. It stages sourc
 
 ## Internals and license
 
-The .NET Framework 4.8 Windows Forms front end uses ResourceManager satellite assemblies. ImageCore.dll is a C++17 library for WIC decoding, the optional MagickWand bridge, separable alpha-aware Lanczos resizing, native JPEG and PNG transforms, opaque image downscaling, and the Windows Recycle Bin. No service or shell extension is installed.
+The .NET Framework 4.8 Windows Forms front end uses ResourceManager satellite assemblies. ImageCore.dll is a C++17 library for WIC decoding, the optional MagickWand bridge, separable alpha-aware Lanczos resizing, native JPEG and PNG transforms, drawing and the Windows Recycle Bin. No service or shell extension is installed.
+
+For opaque photos in fit mode, C++ draws native BGRA pixels into the Windows Forms back buffer at actual size or with filtered downscaling. The UI thread presents the background, image and selection together. Edited images, transparency and manual zoom use GDI+. The viewer creates a managed bitmap wrapper only when needed.
 
 QikImage source and artwork are distributed under the [MIT license](LICENSE). This software is based in part on the work of the Independent JPEG Group. The binary includes [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) under its own licenses. The accompanying README.ijg and libjpeg-turbo-LICENSE.md contain those notices. The bundled libspng and libpng notices are included alongside them.

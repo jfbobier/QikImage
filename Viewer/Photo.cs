@@ -42,18 +42,37 @@ namespace Photos
     internal sealed class Photo : IDisposable
     {
         public const PixelFormat Format = PixelFormat.Format32bppArgb;
-        public Bitmap Image { get; }
+        // A bitmap wrapper is only needed for editing, printing and GDI+ fallback.
+        Bitmap bitmap;
+        readonly IntPtr pixels;
+        public Size Size { get; }
+        public int Width => Size.Width;
+        public int Height => Size.Height;
+        public Bitmap Image
+        {
+            get
+            {
+                if (bitmap==null)
+                {
+                    if (handle==IntPtr.Zero) throw new ObjectDisposedException(nameof(Photo));
+                    bitmap=new Bitmap(Width,Height,Width*4,Format,pixels);
+                }
+                return bitmap;
+            }
+        }
         public int Orientation { get; }
         IntPtr handle;
-        public Photo(Bitmap bitmap, IntPtr owner = default, int tag = 1)
+        public Photo(Bitmap image)
         {
-            Image = bitmap;
-            handle = owner;
-            Orientation = tag;
+            bitmap=image; Size=image.Size; Orientation=1;
+        }
+        Photo(IntPtr owner, IntPtr data, int w, int h, int tag)
+        {
+            handle=owner; pixels=data; Size=new Size(w,h); Orientation=tag;
         }
         public void Dispose()
         {
-            Image.Dispose();
+            bitmap?.Dispose(); bitmap=null;
             if (handle != IntPtr.Zero) Core.ClosePixels(handle);
             handle = IntPtr.Zero;
         }
@@ -62,7 +81,7 @@ namespace Photos
             if (!Files.IsPhoto(path)) throw new InvalidDataException(T("Invalid"));
             var h = Core.OpenPixels(path, Files.Extra(path), out int w, out int height, out int tag, out IntPtr data);
             if (h == IntPtr.Zero) throw new InvalidDataException(T("Invalid") + "\n" + Path.GetFileName(path));
-            try { return new Photo(new Bitmap(w, height, w*4, Format, data), h, tag); }
+            try { return new Photo(h,data,w,height,tag); }
             catch { Core.ClosePixels(h); throw; }
         }
         internal bool PaintFit(Graphics graphics,Rectangle dest)

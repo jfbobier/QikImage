@@ -51,6 +51,9 @@ Picture windowsDecode(const wchar_t* path, int& tag) {
         FAILED(converter->Initialize(source, GUID_WICPixelFormat32bppBGRA,
                WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) return {};
     auto pic = std::make_unique<Pixels>(w,h);
+    GUID format{};
+    if (SUCCEEDED(decoder->GetContainerFormat(&format)) && format==GUID_ContainerFormatJpeg)
+        pic->opaque=1;
     if (FAILED(converter->CopyPixels(nullptr, w*4, UINT(pic->data.size()), pic->data.data()))) return {};
     return pic;
 }
