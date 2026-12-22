@@ -171,6 +171,13 @@ namespace Photos
         public static string[] Encoders => (Core.HasExtra()!=0 ? "jpg png bmp gif tif webp jxl avif" : "jpg png bmp gif tif").Split(' ');
         public static string Filter => T("Images")+"|"+string.Join(";",Extensions.Select(x=>"*"+x));
         public static string Ext(string path) => Path.GetExtension(path).ToLowerInvariant();
+        // The Save As format list entry for an existing file name.
+        public static string EncoderName(string path)
+        {
+            if (Jpeg(path)) return "jpg";
+            string ext=Ext(path).TrimStart('.');
+            return ext=="tiff" ? "tif" : ext;
+        }
         public static bool IsPhoto(string path) => Extensions.Contains(Ext(path));
         public static bool Jpeg(string path) => new[]{".jpg",".jpeg",".jpe",".jfif"}.Contains(Ext(path));
         public static string Extra(string path)

@@ -37,7 +37,9 @@ Picture windowsDecode(const wchar_t* path, int& tag) {
     UINT w{},h{};
     if (FAILED(frame->GetSize(&w,&h)) || !valid(w,h)) return {};
     tag = orientation(frame.Get());
-    const int transforms[] = {0,0,8,2,16,1|8,1,1|16,3};
+    // WIC flips before it rotates. Transpose (5) is a vertical flip then a
+    // clockwise quarter turn and transverse (7) a horizontal flip then a turn.
+    const int transforms[] = {0,0,8,2,16,1|16,1,1|8,3};
     ComPtr<IWICBitmapFlipRotator> turn;
     IWICBitmapSource* source = frame.Get();
     if (tag > 1) {

@@ -150,6 +150,7 @@ namespace Photos
                                                 "QikImage","counter.txt");
         List<string> selected;
         CancellationTokenSource cancelJob;
+        bool closeRequested;
         public BatchPlan Renames { get; private set; }
         bool InPlace => format.SelectedIndex==1;
         string Extension => format.SelectedIndex<2 ? null : "."+format.Text.ToLowerInvariant();
@@ -216,7 +217,8 @@ namespace Photos
             first.ValueChanged+=(s,e)=>Preview(); step.ValueChanged+=(s,e)=>Preview(); Preview();
             test.Click+=async (s,e)=>await Run(true);
             ok.Click+=async (s,e)=>await Run(false);
-            FormClosing+=(s,e)=>{ if (cancelJob!=null) { e.Cancel=true; cancelJob.Cancel(); } };
+            // Closing during a job cancels it and closes once the job has stopped.
+            FormClosing+=(s,e)=>{ if (cancelJob!=null) { e.Cancel=true; closeRequested=true; cancelJob.Cancel(); } };
         }
 
         Control FolderRow(string key,TextBox field)
@@ -339,7 +341,7 @@ namespace Photos
                 cancelJob.Dispose(); cancelJob=null;
                 foreach (var c in settings) c.Enabled=true;
                 destination.Enabled=!InPlace; edge.Enabled=quality.Enabled=format.SelectedIndex>1; ok.Enabled=true;
-                if (finish) Close();
+                if (finish || closeRequested) Close();
             }
         }
     }

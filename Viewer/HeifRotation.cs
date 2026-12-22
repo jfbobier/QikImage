@@ -89,23 +89,57 @@ namespace Photos
             Require(result!=null); return result;
         }
 
+        // Turn the primary image with its thumbnails and auxiliary images such as
+        // alpha and depth, including those of a thumbnail. Metadata may describe
+        // any of them. Refuse any other image that depends on one of them, such as
+        // a derived ISO 21496-1 tone map: whether a reader applies the input's
+        // rotation before the derivation cannot be told from the file.
         static HashSet<int> LinkedItems(List<Box> meta,int primary)
         {
-            var ids=new HashSet<int>{primary};
+            var links=new List<(string Type,int From,List<int> To)>();
             foreach (var refs in meta.Where(b=>b.Type=="iref"))
             {
                 var reader=refs.Body();
                 int v=reader.Version(); Require(v<=1);
                 int width=2+2*v;
-                foreach (var link in Boxes(reader).Where(b=>b.Type=="thmb" || b.Type=="auxl"))
+                foreach (var link in Boxes(reader))
                 {
                     var r=link.Body(); int from=r.Read(width),count=r.Read(2);
-                    for(int i=0;i<count;++i)
-                        if (r.Read(width)==primary) { Require(count==1); ids.Add(from); }
+                    var to=new List<int>(count);
+                    for(int i=0;i<count;++i) to.Add(r.Read(width));
                     Require(r.At==r.End);
+                    links.Add((link.Type,from,to));
                 }
             }
+            var ids=new HashSet<int>{primary};
+            for (bool grew=true;grew;)
+            {
+                grew=false;
+                foreach (var link in links.Where(l=>(l.Type=="thmb" || l.Type=="auxl") && l.To.Any(ids.Contains)))
+                {
+                    Require(link.To.Count==1);
+                    grew|=ids.Add(link.From);
+                }
+            }
+            foreach (var link in links.Where(l=>l.Type!="cdsc" && !ids.Contains(l.From)))
+                Require(!link.To.Any(ids.Contains));
             return ids;
+        }
+
+        // Entity groups list alternatives, pyramid levels or stereo pairs that
+        // must keep matching orientations. Refuse a group that would be split.
+        static void Groups(List<Box> meta,HashSet<int> targets)
+        {
+            foreach (var list in meta.Where(b=>b.Type=="grpl"))
+                foreach (var group in Boxes(list.Body()))
+                {
+                    var r=group.Body(); r.Version();
+                    r.Read(4);
+                    int count=r.Read(4);
+                    var entities=new List<int>();
+                    for (int i=0;i<count;++i) entities.Add(r.Read(4));
+                    Require(entities.All(targets.Contains) || !entities.Any(targets.Contains));
+                }
         }
 
         // Never edit a shared property in place. A different image in the same
@@ -236,6 +270,7 @@ namespace Photos
             var pitm=One(children,"pitm").Body();
             int v=pitm.Version(); Require(v<=1);
             var targets=LinkedItems(children,pitm.Read(v==0?2:4));
+            Groups(children,targets);
             var iprp=One(children,"iprp");
             var replacement=Properties(iprp,targets,turns);
             int growth=replacement.Length-(iprp.End-iprp.Start);

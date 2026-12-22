@@ -26,7 +26,7 @@ namespace Photos
         List<string> paths = new List<string>();
         string path;
         int position = -1, requested = -1, request;
-        bool dirty, undoDirty, busy, full;
+        bool dirty, undoDirty, busy, full, opening;
         Rectangle oldBounds;
         FormWindowState oldState;
         bool Ready => !busy && current!=null;
@@ -64,7 +64,8 @@ namespace Photos
             }
             Shown+=(s,e)=>canvas.Focus();
             FormClosing+=(s,e)=>{ e.Cancel=!Discard(); if (!e.Cancel) request++; };
-            FormClosed+=(s,e)=>{ current?.Dispose(); undo?.Dispose(); };
+            // Detach the canvas first so a late paint never reaches freed pixels.
+            FormClosed+=(s,e)=>{ canvas.ShowPhoto(null); current?.Dispose(); undo?.Dispose(); current=undo=null; };
             Menus();
             bar.ResumeLayout(false);
             menu.ResumeLayout(false);
@@ -183,14 +184,15 @@ namespace Photos
             using (var d=new OpenFileDialog { Filter=Files.Filter,RestoreDirectory=true })
                 if (d.ShowDialog(this)==DialogResult.OK) Open(d.FileName);
         }
-        void Open(string file)
+        internal void Open(string file)
         {
             if (!Discard()) return;
             Try(()=>LoadPath(Path.GetFullPath(file),true));
         }
         void Step(int delta)
         {
-            if (paths.Count<2 || !Discard()) return;
+            // While another file opens, the list still belongs to the previous folder.
+            if (opening || paths.Count<2 || !Discard()) return;
             requested=(requested+delta+paths.Count)%paths.Count;
             LoadPath(paths[requested],false);
         }
@@ -198,6 +200,7 @@ namespace Photos
         {
             int mine=++request;
             busy=true; bar.Visible=!full;
+            if (refresh) opening=true;
             if (initial==null || !initial.Ready.IsCompleted) Status();
             Photo next=null;
             try
@@ -232,7 +235,7 @@ namespace Photos
                 current?.Dispose(); undo?.Dispose(); undo=null;
                 current=next; next=null; path=file; dirty=false;
                 canvas.Waiting=false;
-                busy=false;
+                busy=opening=false;
                 canvas.ShowPhoto(current);
                 if (refresh)
                 {
@@ -257,7 +260,7 @@ namespace Photos
                 if (mine==request && !Disposing && !IsDisposed)
                 {
                     if (canvas.Waiting) { canvas.Waiting=false; canvas.Invalidate(); }
-                    busy=false; bar.Visible=!full && current!=null; Status();
+                    busy=opening=false; bar.Visible=!full && current!=null; Status();
                 }
             }
         }
@@ -288,7 +291,7 @@ namespace Photos
         {
             if (!Ready) return;
             var formats=Files.Encoders;
-            int i=Array.IndexOf(formats,Files.Ext(path).TrimStart('.'));
+            int i=Array.IndexOf(formats,Files.EncoderName(path));
             using (var d=new SaveFileDialog {
                 Filter=string.Join("|",formats.Select(x=>x.ToUpperInvariant()+"|*."+x)),
                 FilterIndex=i<0 ? 2 : i+1, AddExtension=true, RestoreDirectory=true, OverwritePrompt=true,
@@ -325,8 +328,10 @@ namespace Photos
             if (!Ready || !Discard()) return;
             if (Core.Recycle(Handle,path)==0 || File.Exists(path)) throw new IOException(T("BinFail"));
             ++request;
-            paths.RemoveAt(position);
-            int next=Math.Min(position,paths.Count-1);
+            // Look the file up again: a failed batch rollback can leave it out of the list.
+            int at=paths.FindIndex(x=>StringComparer.OrdinalIgnoreCase.Equals(x,path));
+            if (at>=0) paths.RemoveAt(at); else at=Math.Max(position,0);
+            int next=Math.Min(at,paths.Count-1);
             current.Dispose(); undo?.Dispose(); current=undo=null;
             path=null; position=-1; dirty=false; canvas.ShowPhoto(null); Status();
             if (next>=0) { requested=next; LoadPath(paths[next],false); }

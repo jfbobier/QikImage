@@ -15,6 +15,8 @@ struct Api {
     int (*setFormat)(Wand,const char*){};
     int (*read)(Wand,const void*,size_t){};
     int (*orient)(Wand){};
+    void (*first)(Wand){};
+    int (*limit)(int,unsigned long long){};
     size_t (*width)(Wand){};
     size_t (*height)(Wand){};
     int (*pixels)(Wand,ptrdiff_t,ptrdiff_t,size_t,size_t,const char*,int,void*){};
@@ -41,11 +43,21 @@ struct Api {
         ready = bind(genesis,"MagickWandGenesis") && bind(create,"NewMagickWand") &&
             bind(destroy,"DestroyMagickWand") && bind(setFormat,"MagickSetFormat") &&
             bind(read,"MagickReadImageBlob") && bind(orient,"MagickAutoOrientImage") &&
+            bind(first,"MagickSetFirstIterator") && bind(limit,"MagickSetResourceLimit") &&
             bind(width,"MagickGetImageWidth") && bind(height,"MagickGetImageHeight") &&
             bind(pixels,"MagickExportImagePixels") && bind(make,"MagickConstituteImage") &&
             bind(format,"MagickSetImageFormat") && bind(quality,"MagickSetImageCompressionQuality") &&
             bind(blob,"MagickGetImageBlob") && bind(freeBlock,"MagickRelinquishMemory");
-        if (ready) genesis();
+        if (!ready) return;
+        genesis();
+        // Match the viewer's own limits before any pixels are allocated. With no
+        // disk cache, an image above the area limit fails instead of spilling
+        // gigabytes into the temporary folder. A stricter policy.xml still wins.
+        enum { AreaResource = 1, DiskResource = 2, HeightResource = 4, WidthResource = 10 }; // MagickCore 7
+        limit(WidthResource,65535);
+        limit(HeightResource,65535);
+        limit(AreaResource,100000000);
+        limit(DiskResource,0);
     }
 };
 Api& api() { static Api instance; return instance; }
@@ -81,7 +93,11 @@ Picture decodeExtra(const wchar_t* path, const char* codec) {
     auto& m = api();
     Wand wand;
     auto w = wand.handle;
-    if (!w || !m.setFormat(w,codec) || !m.read(w,b.data(),b.size()) || !m.orient(w)) return {};
+    if (!w || !m.setFormat(w,codec) || !m.read(w,b.data(),b.size())) return {};
+    // Reading leaves the last image current. Show the first: for a Photoshop
+    // file that is the flattened composite rather than the top layer.
+    m.first(w);
+    if (!m.orient(w)) return {};
     if (m.width(w)>65535 || m.height(w)>65535) return {};
     auto pic = std::make_unique<Pixels>(int(m.width(w)),int(m.height(w)));
     if (!m.pixels(w,0,0,pic->width,pic->height,"BGRA",charPixel,pic->data.data())) return {};

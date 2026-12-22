@@ -65,16 +65,16 @@ Batch jobs check for duplicate or occupied destinations and never overwrite exis
 | Optional decoding | ImageMagick 7 can add HEIC/HEIF, AVIF, JPEG XL, WebP, PSD, JP2, EXR and QOI depending on its delegates. |
 | Save as | JPEG, PNG, BMP, GIF and TIFF. ImageMagick can add WebP, JPEG XL and AVIF. HEIC encoding is unavailable. |
 
-To enable the optional fallback, install the [Windows x64 DLL build of ImageMagick 7](https://imagemagick.org/script/download.php#windows) with its registry entries. Press **F1** to check detection. QikImage loads MagickWand on demand.
+To enable the optional fallback, install the [Windows x64 DLL build of ImageMagick 7](https://imagemagick.org/script/download.php#windows) with its registry entries. Press **F1** to check detection. QikImage loads MagickWand on demand, applies the same size limits as the viewer and turns off ImageMagick's disk cache, so an oversized file fails instead of filling the temporary folder.
 
-The viewer displays the first frame in 8-bit BGRA. It skips video containers such as WebM. The limit is 100 megapixels and 65,535 pixels per side. Ordinary conversion creates a fresh image, discards metadata and flattens transparency against white for JPEG. The viewer does not preserve HDR or provide a color-managed editing workflow.
+The viewer displays the first frame in 8-bit BGRA. For a layered Photoshop file that is the flattened composite. It skips video containers such as WebM. The limit is 100 megapixels and 65,535 pixels per side. Ordinary conversion creates a fresh image, discards metadata and flattens transparency against white for JPEG. The viewer does not preserve HDR or provide a color-managed editing workflow.
 
 ### Lossless rotation
 
 Open the unedited file and choose a **new** destination. QikImage refuses unsupported transformations and existing destinations. The meaning of lossless depends on the format.
 
 - **JPEG** rotates compressed coefficients. If an incomplete edge block would require trimming pixels, the operation stops. An embedded preview can retain the old orientation.
-- **HEIC / HEIF** changes the `irot` property for the primary still image and directly linked thumbnails and auxiliary images. Compressed media bytes are unchanged. Readers that ignore this property may show the old orientation. Mirrored images, movie tracks and unsupported layouts are refused.
+- **HEIC / HEIF** changes the `irot` property for the primary still image, its thumbnails and their auxiliary images such as alpha and depth maps. Compressed media bytes are unchanged. Readers that ignore this property may show the old orientation. Mirrored images, movie tracks, images derived from the primary such as an HDR gain-map tone map, alternative groups and other unsupported layouts are refused.
 - **PNG** rotates the original samples, preserving bit depth, palettes, transparency and common color profiles. Compression changes. Optional text and EXIF are omitted. Animated PNGs are refused.
 
 ## Performance
