@@ -1,0 +1,6 @@
+# Keep WSL scripts runnable in Windows checkouts.
+*.sh text eol=lf
+*.csv text eol=lf
+*.cmd text eol=crlf
+*.ico binary
+*.png binary
