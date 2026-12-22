@@ -3,6 +3,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using static Photos.Locale;
 
@@ -14,6 +16,16 @@ namespace Photos
         Image logo;
         readonly Timer settle = new Timer { Interval = 125 };
         Photo source;
+        GpuDisplay gpu;
+        bool gpuRequested;
+        // Optional, process-local benchmark instrumentation. Count only draws
+        // that actually reached the back buffer through the hardware path.
+        readonly bool probe=Environment.GetEnvironmentVariable("QIKIMAGE_RENDER_PROBE")=="1";
+        int gpuFrames;
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+        static extern bool SetProp(IntPtr window,string name,IntPtr value);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+        static extern IntPtr RemoveProp(IntPtr window,string name);
         Bitmap image => source?.Image;
         float scale;
         PointF pan;
@@ -43,12 +55,27 @@ namespace Photos
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { settle.Dispose(); logo?.Dispose(); }
+            if (disposing) { settle.Dispose(); logo?.Dispose(); gpu?.Dispose(); gpu=null; }
             base.Dispose(disposing);
+        }
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            if (probe && IsHandleCreated) RemoveProp(Handle,"QikImage.GpuFrames");
+            base.OnHandleDestroyed(e);
+        }
+        async void StartGpu()
+        {
+            if (IsDisposed || Disposing || Environment.GetEnvironmentVariable("QIKIMAGE_GPU")=="0") return;
+            var device=await Task.Run(GpuDisplay.Create);
+            if (IsDisposed || Disposing) device?.Dispose();
+            else gpu=device;
+            // Do not repaint the first image or interrupt an active navigation.
         }
         public void ShowPhoto(Photo photo)
         {
             source = photo;
+            if (photo==null || !photo.Native || (photo.Width<=Width && photo.Height<=Height))
+                gpu?.DropSource();
             Pixel=null;
             scale=0; pan=PointF.Empty;
             settle.Stop(); moving=false;
@@ -157,7 +184,16 @@ namespace Photos
             g.PixelOffsetMode=PixelOffsetMode.Half;
             // Give native code the WinForms back buffer. The background, image
             // and selection are presented together, including after a resize.
-            if (scale==0 && source.PaintFit(g,Rectangle.Round(a)))
+            int accelerated=gpu!=null && Ratio!=1
+                ? source.PaintGpu(gpu,g,Rectangle.Round(a),ClientSize) : 0;
+            if (accelerated<0)
+            {
+                // Device removed, out of memory or driver failure. Paint this
+                // very frame on the CPU, then stay on that path for this window.
+                gpu.Dispose(); gpu=null;
+            }
+            if (accelerated>0 && probe) SetProp(Handle,"QikImage.GpuFrames",(IntPtr)(++gpuFrames));
+            if (accelerated>0 || (scale==0 && source.PaintFit(g,Rectangle.Round(a))))
             {
                 settle.Stop(); moving=false;
             }
@@ -169,6 +205,14 @@ namespace Photos
                     wrap.SetWrapMode(WrapMode.TileFlipXY);
                     g.DrawImage(image,Rectangle.Round(a),0,0,source.Width,source.Height,GraphicsUnit.Pixel,wrap);
                 }
+            }
+            if (!gpuRequested && source.Native && IsHandleCreated &&
+                (long)source.Width*source.Height<=40000000 &&
+                ((long)source.Width*source.Height>=1000000 || (scale>0 && Ratio!=1)))
+            {
+                // Queue setup only after WinForms presents the CPU's first frame.
+                gpuRequested=true;
+                BeginInvoke((Action)StartGpu);
             }
             if (Selection.IsEmpty) return;
             var r = new RectangleF(a.X+Selection.X*Ratio,a.Y+Selection.Y*Ratio,Selection.Width*Ratio,Selection.Height*Ratio);

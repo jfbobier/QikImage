@@ -34,6 +34,18 @@ The status bar uses zero-based image coordinates and shows selection width and h
 
 When you open a file from Explorer or the command line, a worker decodes the image while the main thread builds the window. The viewer can display the photo while it scans the folder in the background. Each menu loads its commands the first time you open it.
 
+## Display acceleration
+
+The first frame uses the CPU. After displaying a photo of at least one megapixel, QikImage starts hardware graphics in the background. Zooming a smaller photo can also start it. You can keep browsing during setup. Once ready, Direct2D accelerates scaled opaque photos, including subsequent files opened with Space, panning and resizing the window. At actual size the viewer can copy pixels directly. Transparent images and edits use the CPU. This changes only the display. Printing, conversion, Lanczos resizing and saved image data keep their existing behavior.
+
+No additional graphics package is needed on Windows 11. If hardware rendering is unavailable or a device fails, the window continues using the CPU. To compare performance or troubleshoot a driver, set the environment variable `QIKIMAGE_GPU` to `0` for the viewer process. In PowerShell, run the following in the portable folder.
+
+```powershell
+$env:QIKIMAGE_GPU = '0'
+.\QikImage.exe 'C:\Pictures\example.jpg'
+Remove-Item Env:QIKIMAGE_GPU
+```
+
 ## Batch numbering and conversion
 
 Press **B** for a folder or use **Select files** for a subset. Files are processed in natural filename order. Use **Test names** to inspect the complete list before anything changes.
@@ -84,6 +96,8 @@ For a WSL checkout, run `bash build-wsl.sh` from the repository. It stages sourc
 
 The .NET Framework 4.8 Windows Forms front end uses ResourceManager satellite assemblies. ImageCore.dll is a C++17 library for WIC decoding, the optional MagickWand bridge, separable alpha-aware Lanczos resizing, native JPEG and PNG transforms, drawing and the Windows Recycle Bin. No service or shell extension is installed.
 
-For opaque photos in fit mode, C++ draws native BGRA pixels into the Windows Forms back buffer at actual size or with filtered downscaling. The UI thread presents the background, image and selection together. Edited images, transparency and manual zoom use GDI+. The viewer creates a managed bitmap wrapper only when needed.
+ImageCore delay-loads Direct3D 11 and Direct2D. The graphics device is created on a worker, then used exclusively on the UI thread. It caches a single source texture. A new photo replaces its contents, and resizing the window reuses the uploaded pixels. Rendering is clipped to the visible area. High-quality cubic filtering handles ordinary scaling, while zoom at 200% and above preserves individual pixels. The viewer uses the CPU for sources over 40 megapixels, viewports over 18 megapixels, or dimensions beyond the device limit.
+
+Both renderers write into the Windows Forms back buffer. The UI presents the background, image and selection together. The self-test exercises GPU color, clipping, replacement of same-size images and alpha fallback when hardware is available. The optional `QIKIMAGE_RENDER_PROBE=1` diagnostic exposes a count of successful accelerated paints on the canvas window property `QikImage.GpuFrames`. No images or telemetry leave the computer.
 
 QikImage source and artwork are distributed under the [MIT license](LICENSE). This software is based in part on the work of the Independent JPEG Group. The binary includes [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) under its own licenses. The accompanying README.ijg and libjpeg-turbo-LICENSE.md contain those notices. The bundled libspng and libpng notices are included alongside them.

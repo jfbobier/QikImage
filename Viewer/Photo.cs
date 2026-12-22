@@ -84,6 +84,14 @@ namespace Photos
             try { return new Photo(h,data,w,height,tag); }
             catch { Core.ClosePixels(h); throw; }
         }
+        internal bool Native => handle!=IntPtr.Zero;
+        internal int PaintGpu(GpuDisplay gpu,Graphics graphics,Rectangle dest,Size canvas)
+        {
+            if (!Native) return 0;
+            var dc=graphics.GetHdc();
+            try { return gpu.Paint(handle,dc,dest,canvas); }
+            finally { graphics.ReleaseHdc(dc); }
+        }
         internal bool PaintFit(Graphics graphics,Rectangle dest)
         {
             if (handle==IntPtr.Zero) return false;

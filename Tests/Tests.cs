@@ -119,6 +119,48 @@ namespace Photos
                         }
                         Check(targetBitmap.GetPixel(4,4).R>205 && targetBitmap.GetPixel(4,28).B>125,
                               "native rendering preserves top and bottom colors");
+                        using (var device=Task.Run(GpuDisplay.Create).GetAwaiter().GetResult())
+                        {
+                            if (device==null) log.WriteLine("SKIP  hardware acceleration unavailable");
+                            else
+                            {
+                                using (var screen=Graphics.FromImage(targetBitmap))
+                                {
+                                    screen.Clear(Color.Lime);
+                                    Check(opaque.PaintGpu(device,screen,new Rectangle(2,2,44,28),targetBitmap.Size)==1,
+                                          "GPU fit into a padded back buffer");
+                                }
+                                Check(targetBitmap.GetPixel(5,5).R>200 && targetBitmap.GetPixel(6,27).B>120 &&
+                                      targetBitmap.GetPixel(1,1).G==255,"GPU orientation, stride and margins");
+                                using (var screen=Graphics.FromImage(targetBitmap))
+                                    Check(opaque.PaintGpu(device,screen,new Rectangle(-120,-72,192,128),targetBitmap.Size)==1,
+                                          "GPU zoom and pan clip to viewport");
+                                Check(targetBitmap.GetPixel(4,5).B>120,"GPU zoom samples the visible region");
+                                using (var screen=Graphics.FromImage(targetBitmap))
+                                    Check(originalPng.PaintGpu(device,screen,new Rectangle(0,0,4,2),targetBitmap.Size)==0,
+                                          "GPU returns transparency to the alpha renderer");
+                                var other=Path.Combine(tmp,"blue.png");
+                                using (var flat=new Bitmap(96,64))
+                                {
+                                    using (var g=Graphics.FromImage(flat)) g.Clear(Color.Blue);
+                                    flat.Save(other,System.Drawing.Imaging.ImageFormat.Png);
+                                }
+                                using (var blue=Photo.Load(other))
+                                {
+                                    foreach (var pic in new[]{opaque,blue,opaque})
+                                    {
+                                        using (var g=Graphics.FromImage(targetBitmap))
+                                            Check(pic.PaintGpu(device,g,new Rectangle(0,0,48,32),targetBitmap.Size)==1,
+                                                  "GPU same-size upload");
+                                        var corner=targetBitmap.GetPixel(6,6);
+                                        Check(pic==blue ? corner.B>240 && corner.R<10 : corner.R>200,
+                                              "GPU frame belongs to the new photo");
+                                    }
+                                }
+                                File.Delete(other);
+                                device.DropSource();
+                            }
+                        }
                         using (var actualSize=new Bitmap(100,68))
                         {
                             using (var screen=Graphics.FromImage(actualSize))
