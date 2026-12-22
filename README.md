@@ -10,7 +10,7 @@ QikImage reads filenames in natural order and decodes a photo only when you ask 
 
 ## Get started
 
-This README describes the **0.4.0 source**. Check the [release notes](https://github.com/jfbobier/QikImage/releases) for the features in each published build. The original 0.1.0 downloads predate GPU rendering and lossless HEIC and PNG rotation.
+This README describes the **0.4.1 source**. Check the [release notes](https://github.com/jfbobier/QikImage/releases) for the features in each published build. The original 0.1.0 downloads predate GPU rendering and lossless HEIC and PNG rotation.
 
 - **Installer** — Run the x64 setup executable to install in Program Files for all users. Setup adds a Start menu shortcut and registers QikImage with **Open with** and **Default apps**. Choose your default extensions in Windows Settings from the last setup page or **Help → Default apps**. Uninstall through Settings.
 - **Portable** — Extract the ZIP and run `QikImage.exe`. Keep the DLL, configuration file and language folders together. The portable build leaves file associations alone.
@@ -123,7 +123,7 @@ HEIF structure tests build their files in code. Decoding the [small fixtures](Te
 2. Push a matching tag, for example `git tag v0.5.0` and `git push origin v0.5.0`.
 3. The workflow checks the tag against the project, builds the downloads from that commit, records build provenance and attaches the files to a draft release. Review the notes and publish it. Pushing the tag of an existing release replaces its files.
 
-To confirm that a download came from this repository's workflow, run `gh attestation verify QikImage-0.4.0-Setup-x64.exe --repo jfbobier/QikImage`.
+To confirm that a download came from this repository's workflow, run `gh attestation verify QikImage-0.4.1-Setup-x64.exe --repo jfbobier/QikImage`.
 
 ## License
 
