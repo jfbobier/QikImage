@@ -15,7 +15,7 @@ This README describes the **0.4.0 source**. Check the [release notes](https://gi
 - **Installer** — Run the x64 setup executable to install in Program Files for all users. Setup adds a Start menu shortcut and registers QikImage with **Open with** and **Default apps**. Choose your default extensions in Windows Settings from the last setup page or **Help → Default apps**. Uninstall through Settings.
 - **Portable** — Extract the ZIP and run `QikImage.exe`. Keep the DLL, configuration file and language folders together. The portable build leaves file associations alone.
 
-The Windows builds are unsigned. Compare the SHA-256 digest of the downloaded file with the published checksums. Windows may show a publisher warning.
+The Windows builds are unsigned. Compare the SHA-256 digest of the downloaded file with the published checksums. Windows may show a publisher warning. Downloads built by GitHub Actions also carry a [build provenance attestation](#releases).
 
 ## Everyday controls
 
@@ -96,9 +96,9 @@ Set-Location QikImage
 .\bin\QikImage.exe
 ```
 
-The build locates MSVC with `vswhere`, restores the NuGet packages locked by version and content hash in `packages.lock.json`, and checks the SHA-256 digest of the libjpeg-turbo 3.2.2 source archive. The first build needs network access. Run `makensis setup.nsi` after building to create the installer with NSIS 3.11 or later.
+The build locates MSVC with `vswhere`, restores the NuGet packages locked by version and content hash in `packages.lock.json`, and checks the SHA-256 digest of the libjpeg-turbo 3.2.2 source archive. The first build needs network access. Run `.\package.ps1` after building, or add `-Package` to `build.ps1`, to create the portable ZIP, the installer and `SHA256SUMS.txt` in `release`. It downloads NSIS 3.13 once and checks its SHA-256 digest.
 
-From a WSL checkout, run `bash build-wsl.sh`. It copies the sources to a staging folder on Windows, `%TEMP%\QikImage-build` unless `QIK_STAGE` names another, and keeps the compiled dependencies there between runs. It then builds and tests with MSVC, runs Linux `makensis` if available, and prints the folder. Extra arguments go to `build.ps1`.
+From a WSL checkout, run `bash build-wsl.sh`. It copies the sources to a staging folder on Windows, `%TEMP%\QikImage-build` unless `QIK_STAGE` names another, and keeps the compiled dependencies there between runs. It then builds and tests with MSVC and prints the folder. Extra arguments go to `build.ps1`, for example `bash build-wsl.sh -Package`.
 
 ### Tests
 
@@ -114,6 +114,16 @@ The [NUnit suite](Tests/) runs on .NET Framework 4.8 x64 against the same native
 | GPU, ImageMagick | Direct2D drawing and the optional decoders. These skip when unavailable |
 
 HEIF structure tests build their files in code. Decoding the [small fixtures](Tests/Fixtures/) needs a HEIF decoder from Windows or ImageMagick. Set `QIK_TEST_HEIC` to a local camera HEIC to include four successive quarter turns of that file. Results and the offscreen renders are written to `obj/TestResults`. Tests leave file associations alone and send nothing to the printer.
+
+### Releases
+
+[GitHub Actions](.github/workflows/build.yml) builds, tests and packages every push and keeps the downloads as workflow artifacts. To publish a version:
+
+1. Set the version in `QikImage.csproj` and `app.manifest`, update this README and commit.
+2. Push a matching tag, for example `git tag v0.5.0` and `git push origin v0.5.0`.
+3. The workflow checks the tag against the project, builds the downloads from that commit, records build provenance and attaches the files to a draft release. Review the notes and publish it. Pushing the tag of an existing release replaces its files.
+
+To confirm that a download came from this repository's workflow, run `gh attestation verify QikImage-0.4.0-Setup-x64.exe --repo jfbobier/QikImage`.
 
 ## License
 

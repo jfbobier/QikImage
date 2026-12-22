@@ -5,14 +5,17 @@ SetCompressor /SOLID lzma
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-!define VER "0.4.0"
+; package.ps1 passes the version from QikImage.csproj.
+!ifndef VER
+  !error "Run package.ps1, or pass /DVER=x.y.z to makensis"
+!endif
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\QikImage"
 !define CAPS "Software\QikImage\Capabilities"
 !define PROGRAM "QikImage.Image"
 Name "QikImage"
 OutFile "QikImage-${VER}-Setup-x64.exe"
 InstallDir "$PROGRAMFILES64\QikImage"
-VIProductVersion "0.4.0.0"
+VIProductVersion "${VER}.0"
 VIAddVersionKey "ProductName" "QikImage"
 VIAddVersionKey "FileDescription" "QikImage Setup"
 VIAddVersionKey "FileVersion" "${VER}"

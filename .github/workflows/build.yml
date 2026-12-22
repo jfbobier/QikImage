@@ -1,26 +1,77 @@
-name: Build and test
+name: Build and release
 
+# Every push builds, tests and packages the downloads. A version tag such as
+# v0.5.0 also attaches them to its GitHub release: a new draft for review, or
+# replacing the files of a release that already exists.
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Hosted runners include MSVC, CMake and the .NET SDK. GPU and
       # ImageMagick tests skip when the runner lacks them.
       - name: Build and run the test suite
         shell: pwsh
         run: ./build.ps1 -Test
+      - name: Package the portable ZIP, installer and checksums
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: ./package.ps1 -Tag $env:TAG
       - name: Keep the test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: obj/TestResults
+      - name: Keep the downloads
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: downloads
+          path: release/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: downloads
+          path: release
+      # Lets anyone check that a download came from this workflow and commit:
+      # gh attestation verify <file> --repo <owner>/<repo>
+      - name: Record build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/*.zip
+            release/*.exe
+      - name: Attach the downloads to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" ./* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" ./* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "QikImage ${TAG#v}" --generate-notes
+          fi

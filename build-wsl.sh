@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and test on the Windows host from a WSL checkout. Extra arguments go to
-# build.ps1, for example: bash build-wsl.sh -Filter "TestCategory=HEIF"
+# build.ps1, for example -Filter "TestCategory=HEIF" or -Package for the downloads.
 set -euo pipefail
 cd "$(dirname "$0")"
 win_temp=$(cmd.exe /d /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')
@@ -16,5 +16,4 @@ else
 fi
 cd "$stage"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\build.ps1 -Test "$@"
-if command -v makensis >/dev/null; then makensis setup.nsi; fi
 printf 'Build directory %s\n' "$(wslpath -w "$stage")"

@@ -2,6 +2,10 @@
   <!-- Record exact package versions and content hashes. Restore refuses a
        mismatch once a lock file exists. Delete the lock file to upgrade. -->
   <PropertyGroup>
+    <!-- The SDK adds a reference package only on machines without the .NET
+         Framework 4.8 developer pack, which would make lock files differ
+         between machines. The projects reference the 4.8 package explicitly. -->
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="Exists('$(MSBuildProjectDirectory)\packages.lock.json')">true</RestoreLockedMode>
   </PropertyGroup>

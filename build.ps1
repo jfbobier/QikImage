@@ -1,4 +1,4 @@
-param([switch]$Test, [string]$Filter)
+param([switch]$Test, [string]$Filter, [switch]$Package)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 function Check-Exit { if ($LASTEXITCODE) { throw "Build failed ($LASTEXITCODE)" } }
@@ -39,3 +39,4 @@ if ($Test) {
     dotnet @arguments
     if ($LASTEXITCODE) { throw "Tests failed ($LASTEXITCODE)" }
 }
+if ($Package) { & "$PSScriptRoot\package.ps1" }

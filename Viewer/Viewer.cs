@@ -155,7 +155,7 @@ namespace Photos
                 Add(help,"Defaults",()=>System.Diagnostics.Process.Start("ms-settings:defaultapps?registeredAppMachine=QikImage"));
             });
         }
-        void HelpBox() => MessageBox.Show(this,T("Guide").Replace("|","\n")+"\n\nQikImage 0.4.0    ·    MIT\n"+
+        void HelpBox() => MessageBox.Show(this,T("Guide").Replace("|","\n")+"\n\nQikImage "+typeof(Viewer).Assembly.GetName().Version.ToString(3)+"    ·    MIT\n"+
             "Windows Imaging Component   +   libjpeg-turbo\nImageMagick 7    "+(Core.HasExtra()!=0 ? "✓" : "—"),"QikImage");
         void Try(Action action)
         {
