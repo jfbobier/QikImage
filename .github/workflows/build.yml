@@ -1,0 +1,26 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Hosted runners include MSVC, CMake and the .NET SDK. GPU and
+      # ImageMagick tests skip when the runner lacks them.
+      - name: Build and run the test suite
+        shell: pwsh
+        run: ./build.ps1 -Test
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: obj/TestResults

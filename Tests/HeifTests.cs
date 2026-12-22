@@ -1,0 +1,188 @@
+using System;
+using System.IO;
+using NUnit.Framework;
+
+namespace Photos.Tests
+{
+    // Structure tests run everywhere. Decoding tests need a HEIF decoder in Windows or ImageMagick.
+    [TestFixture, Category("HEIF")]
+    public sealed class HeifTests : FileTest
+    {
+        static byte[] Turn(byte[] file,int turns)
+        {
+            using (var output=new MemoryStream())
+            {
+                // Write patches offsets in the array it receives.
+                HeifRotation.Write((byte[])file.Clone(),turns,output);
+                return output.ToArray();
+            }
+        }
+
+        [Test]
+        public void AddsAnEssentialRotationAndMovesNoMediaBytes([Values(1,2,3)] int turns,[Values] bool mediaFirst)
+        {
+            var spec=new HeifFile { MediaFirst=mediaFirst };
+            int size=spec.Size(64,48);
+            spec.Add(1,size);
+            spec.Add(2,size);
+            var file=spec.Build();
+            var before=new HeifView(file);
+            var after=new HeifView(Turn(file,turns));
+            Assert.Multiple(()=>
+            {
+                // HEIF counts counterclockwise quarter turns.
+                Assert.That(after.Angle(1),Is.EqualTo((4-turns)%4));
+                Assert.That(after.RotationIsEssential(1),Is.True);
+                Assert.That(after.Angle(2),Is.Null,"an unrelated image");
+                Assert.That(after.Payload(1),Is.EqualTo(before.Payload(1)));
+                Assert.That(after.Payload(2),Is.EqualTo(before.Payload(2)));
+            });
+        }
+
+        [Test]
+        public void ReusesAnEquivalentRotationProperty()
+        {
+            var spec=new HeifFile();
+            int size=spec.Size(64,48),half=spec.Rotation(2),quarter=spec.Rotation(1);
+            spec.Add(1,size,half);
+            var after=new HeifView(Turn(spec.Build(),1));
+            Assert.That(after.RotationProperty(1),Is.EqualTo(quarter));
+            Assert.That(after.PropertyCount,Is.EqualTo(3),"no property added");
+        }
+
+        [Test]
+        public void NeverEditsARotationSharedWithAnotherImage()
+        {
+            var spec=new HeifFile();
+            int size=spec.Size(64,48),shared=spec.Rotation(1);
+            spec.Add(1,size,shared);
+            spec.Add(2,size,shared);
+            var after=new HeifView(Turn(spec.Build(),1));
+            Assert.That(after.Angle(1),Is.EqualTo(0));
+            Assert.That(after.RotationProperty(2),Is.EqualTo(shared));
+            Assert.That(after.Angle(2),Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TurnsThumbnailsAndAuxiliaryImagesWithThePrimary()
+        {
+            var spec=new HeifFile();
+            int size=spec.Size(64,48),small=spec.Size(16,12);
+            spec.Add(1,size);
+            spec.Add(2,small);
+            spec.Add(3,size);
+            spec.Add(4,small);
+            spec.Add(5);
+            spec.Reference("thmb",2,1);
+            spec.Reference("auxl",3,1);  // alpha or depth of the primary image
+            spec.Reference("auxl",4,2);  // alpha of the thumbnail
+            spec.Reference("cdsc",5,1);  // Exif metadata
+            var after=new HeifView(Turn(spec.Build(),1));
+            Assert.Multiple(()=>
+            {
+                foreach (int item in new[]{1,2,3,4}) Assert.That(after.Angle(item),Is.EqualTo(3),"item "+item);
+                Assert.That(after.Angle(5),Is.Null,"metadata item");
+            });
+        }
+
+        [Test]
+        public void LeavesGridTilesAlone()
+        {
+            // The usual iPhone layout: the primary image is a grid of coded tiles.
+            var spec=new HeifFile();
+            int size=spec.Size(64,48),tile=spec.Size(32,48);
+            spec.Add(1,size);
+            spec.Add(10,tile);
+            spec.Add(11,tile);
+            spec.Reference("dimg",1,10,11);
+            var after=new HeifView(Turn(spec.Build(),1));
+            Assert.That(after.Angle(1),Is.EqualTo(3));
+            Assert.That(after.Angle(10),Is.Null);
+            Assert.That(after.Angle(11),Is.Null);
+        }
+
+        [TestCase("mirrored primary")]
+        [TestCase("crop after rotation")]
+        [TestCase("two rotations")]
+        [TestCase("image derived from the primary")]
+        [TestCase("alternative to the primary")]
+        [TestCase("movie track")]
+        public void RefusesALayoutItCannotTurnSafely(string layout)
+        {
+            var spec=new HeifFile();
+            int size=spec.Size(64,48);
+            switch (layout)
+            {
+                case "mirrored primary": spec.Add(1,size,spec.Mirror(0)); break;
+                case "crop after rotation": spec.Add(1,size,spec.Rotation(1),spec.Crop()); break;
+                case "two rotations": spec.Add(1,size,spec.Rotation(1),spec.Rotation(2)); break;
+                case "image derived from the primary":
+                    // An ISO 21496-1 tone map combines the primary image with a gain map.
+                    spec.Add(1,size); spec.Add(2,size); spec.Add(7,size);
+                    spec.Reference("dimg",7,1,2);
+                    break;
+                case "alternative to the primary":
+                    spec.Add(1,size); spec.Add(7,size);
+                    spec.Group("altr",100,7,1);
+                    break;
+                case "movie track": spec.Add(1,size); spec.Movie=true; break;
+            }
+            Assert.Throws<InvalidDataException>(()=>Turn(spec.Build(),1));
+        }
+
+        [Test]
+        public void RefusesATruncatedBox()
+        {
+            Assert.Throws<InvalidDataException>(()=>HeifRotation.Write(new byte[]{0,0,0,20,109,101,116,97},1,Stream.Null));
+        }
+
+        // A 320 × 200 AV1 image with an alpha plane in a HEIF container.
+        static Raster Decode(string path)
+        {
+            try { return Raster.Load(path); }
+            catch (InvalidDataException) { Assert.Ignore("No HEIF decoder: install the AV1 extension or ImageMagick 7"); throw; }
+        }
+
+        [Test]
+        public void TurnsARealFileWithAlphaExactly([Values(1,2,3)] int turns)
+        {
+            string source=Pictures.Fixture("alpha.heif"),target=PathOf("alpha-"+turns+".heif");
+            var original=Decode(source);
+            Files.Rotate(source,target,turns,1);
+            Assert.That(Decode(target).Differences(original.Turned(turns)),Is.EqualTo(0));
+        }
+
+        [Test]
+        public void FourChainedTurnsRestoreARealFile()
+        {
+            string current=Pictures.Fixture("alpha.heif");
+            var original=Decode(current);
+            for (int i=1;i<=4;i++)
+            {
+                string next=PathOf("alpha-chain"+i+".heif");
+                Files.Rotate(current,next,1,1);
+                current=next;
+            }
+            Assert.That(Decode(current).Differences(original),Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TurnsALocalCameraFile()
+        {
+            string fixture=Environment.GetEnvironmentVariable("QIK_TEST_HEIC");
+            if (string.IsNullOrEmpty(fixture)) Assert.Ignore("Set QIK_TEST_HEIC to a local camera HEIC file");
+            var original=Decode(fixture);
+            string current=fixture;
+            for (int n=1;n<=4;n++)
+            {
+                string next=PathOf("camera"+n+Files.Ext(fixture));
+                Files.Rotate(current,next,1,1);
+                var result=Decode(next);
+                Assert.That(result.Size,Is.EqualTo(n%2==0 ? original.Size : new System.Drawing.Size(original.Height,original.Width)),
+                            "size after turn "+n);
+                if (n==4) Assert.That(result.Differences(original),Is.EqualTo(0));
+                current=next;
+            }
+        }
+    }
+}

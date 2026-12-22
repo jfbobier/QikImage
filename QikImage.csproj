@@ -14,13 +14,14 @@
     <OutputPath>bin\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DebugType>none</DebugType>
-    <DefaultItemExcludes>$(DefaultItemExcludes);.deps\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.deps\**;Tests\**;benchmarks\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Drawing"/>
     <Reference Include="System.Windows.Forms"/>
     <Reference Include="System.Xml"/>
     <EmbeddedResource Include="brand\photo.png" LogicalName="photo.png"/>
+    <InternalsVisibleTo Include="QikImage.Tests"/>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>

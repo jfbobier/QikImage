@@ -1,4 +1,4 @@
-param([switch]$Test)
+param([switch]$Test, [string]$Filter)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 function Check-Exit { if ($LASTEXITCODE) { throw "Build failed ($LASTEXITCODE)" } }
@@ -31,7 +31,11 @@ Copy-Item -LiteralPath "$env:QIK_JPEG\src\spng\LICENSE" -Destination bin\libspng
 Copy-Item -LiteralPath "$env:QIK_JPEG\src\spng\libpng-LICENSE.txt" -Destination bin\libpng-LICENSE.txt
 Copy-Item -LiteralPath README.md -Destination bin\
 if ($Test) {
-    $run = Start-Process -FilePath "$PSScriptRoot\bin\QikImage.exe" -ArgumentList '--self-test' -Wait -PassThru -WindowStyle Hidden
-    Get-Content -LiteralPath obj\tests.log
-    if ($run.ExitCode) { throw "Tests failed ($($run.ExitCode))" }
+    # Example filters: "TestCategory=HEIF", "TestCategory!=UI", "FullyQualifiedName~Orientation".
+    $arguments = @('test', 'Tests\QikImage.Tests.csproj', '-c', 'Release', '--nologo',
+        '--results-directory', 'obj\TestResults',
+        '--logger', 'console;verbosity=normal', '--logger', 'trx;LogFileName=QikImage.Tests.trx')
+    if ($Filter) { $arguments += @('--filter', $Filter) }
+    dotnet @arguments
+    if ($LASTEXITCODE) { throw "Tests failed ($LASTEXITCODE)" }
 }

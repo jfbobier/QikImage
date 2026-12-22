@@ -96,11 +96,24 @@ Set-Location QikImage
 .\bin\QikImage.exe
 ```
 
-The build locates MSVC with `vswhere`, restores the pinned .NET Framework reference package, and checks the SHA-256 digest of the libjpeg-turbo 3.2.2 source archive. The first build needs network access. Run `makensis setup.nsi` after building to create the installer with NSIS 3.11 or later.
+The build locates MSVC with `vswhere`, restores the NuGet packages locked by version and content hash in `packages.lock.json`, and checks the SHA-256 digest of the libjpeg-turbo 3.2.2 source archive. The first build needs network access. Run `makensis setup.nsi` after building to create the installer with NSIS 3.11 or later.
 
-From a WSL checkout, run `bash build-wsl.sh`. It stages the sources on Windows, builds and tests with MSVC, runs Linux `makensis` if available, and prints the resulting directory.
+From a WSL checkout, run `bash build-wsl.sh`. It copies the sources to a staging folder on Windows, `%TEMP%\QikImage-build` unless `QIK_STAGE` names another, and keeps the compiled dependencies there between runs. It then builds and tests with MSVC, runs Linux `makensis` if available, and prints the folder. Extra arguments go to `build.ps1`.
 
-The [self-tests](Tests/Tests.cs) cover decoding, export, batch safety, resizing, rotation, translations, navigation and rendering. Hardware checks run when available. Set `QIK_TEST_HEIC` to a local HEIC path before building to include four successive quarter turns. See `obj/tests.log` and the offscreen renders in `obj`. Tests leave file associations alone and send nothing to the printer.
+### Tests
+
+The [NUnit suite](Tests/) runs on .NET Framework 4.8 x64 against the same native library as the viewer. `.\build.ps1 -Test` runs every test. Add `-Filter` to run part of it, for example `-Filter "TestCategory=HEIF"` or `-Filter "TestCategory!=UI"`.
+
+| Category | Covers |
+| --- | --- |
+| Codecs, Rendering | Encoders, Lanczos resizing, atomic saves, folder order, first open, native painting |
+| Orientation | All eight EXIF orientations, decoded and turned losslessly in each direction |
+| Rotation, HEIF | JPEG, PNG and HEIF lossless rotation, including palette, interlaced and refused files |
+| Batch, Printing | Naming patterns, conflicts, rename rollback, export and page layout |
+| UI | Translations, dialogs, keyboard and menu browsing under the Windows message loop |
+| GPU, ImageMagick | Direct2D drawing and the optional decoders. These skip when unavailable |
+
+HEIF structure tests build their files in code. Decoding the [small fixtures](Tests/Fixtures/) needs a HEIF decoder from Windows or ImageMagick. Set `QIK_TEST_HEIC` to a local camera HEIC to include four successive quarter turns of that file. Results and the offscreen renders are written to `obj/TestResults`. Tests leave file associations alone and send nothing to the printer.
 
 ## License
 

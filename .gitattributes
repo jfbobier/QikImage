@@ -4,3 +4,6 @@
 *.cmd text eol=crlf
 *.ico binary
 *.png binary
+*.psd binary
+*.heif binary
+*.heic binary

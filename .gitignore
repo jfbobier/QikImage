@@ -5,3 +5,5 @@
 *.user
 /*-Setup-x64.exe
 /release/
+/Tests/bin/
+/Tests/obj/

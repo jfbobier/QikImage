@@ -1,0 +1,8 @@
+<Project>
+  <!-- Record exact package versions and content hashes. Restore refuses a
+       mismatch once a lock file exists. Delete the lock file to upgrade. -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="Exists('$(MSBuildProjectDirectory)\packages.lock.json')">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>
